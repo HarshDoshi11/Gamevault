@@ -11,53 +11,86 @@ const FS = `
   precision mediump float;
   uniform float u_time;
   uniform vec2 u_resolution;
-  uniform vec2 u_mouse;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+  float random(vec2 st) {
+      return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123);
+  }
+
+  float noise(vec2 st) {
+      vec2 i = floor(st);
+      vec2 f = fract(st);
+
+      float a = random(i);
+      float b = random(i + vec2(1.0, 0.0));
+      float c = random(i + vec2(0.0, 1.0));
+      float d = random(i + vec2(1.0, 1.0));
+
+      vec2 u = f * f * (3.0 - 2.0 * f);
+
+      return mix(a, b, u.x) +
+              (c - a)* u.y * (1.0 - u.x) +
+              (d - b) * u.x * u.y;
+  }
+
+  #define OCTAVES 5
+  float fbm(vec2 st) {
+      float value = 0.0;
+      float amplitude = 0.5;
+      for (int i = 0; i < OCTAVES; i++) {
+          value += amplitude * noise(st);
+          st *= 2.0;
+          amplitude *= 0.5;
+      }
+      return value;
   }
 
   void main() {
-    vec2 uv = gl_FragCoord.xy / u_resolution.xy;
-    vec2 p = uv * 2.0 - 1.0;
-    p.x *= u_resolution.x / u_resolution.y;
+      vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+      vec2 st = uv;
+      st.x *= u_resolution.x / u_resolution.y;
+      
+      // Scale down noise so it's broad and rolling
+      st *= 1.5;
 
-    vec3 color = vec3(0.012, 0.012, 0.031); // #030308 base
+      // Domain warping
+      vec2 q = vec2(0.0);
+      q.x = fbm(st + 0.00 * u_time);
+      q.y = fbm(st + vec2(1.0));
 
-    float t = u_time * 0.2;
-    
-    vec2 p1 = vec2(sin(t*1.1)*1.5, cos(t*0.8)*1.0);
-    float b1 = 0.15 / length(p - p1);
-    color += vec3(0.0, 0.83, 1.0) * b1 * 0.08;
+      vec2 r = vec2(0.0);
+      r.x = fbm(st + 1.0 * q + vec2(1.7, 9.2) + 0.15 * u_time);
+      r.y = fbm(st + 1.0 * q + vec2(8.3, 2.8) + 0.126 * u_time);
 
-    vec2 p2 = vec2(cos(t*1.3 - 2.0)*1.2, sin(t*0.9 + 1.0)*1.2);
-    float b2 = 0.18 / length(p - p2);
-    color += vec3(0.65, 0.54, 0.98) * b2 * 0.07;
+      float f = fbm(st + r);
 
-    vec2 p3 = vec2(sin(t*0.7 + 3.0)*1.8, cos(t*1.2 - 1.0)*0.8);
-    float b3 = 0.2 / length(p - p3);
-    color += vec3(1.0, 0.24, 0.24) * b3 * 0.06;
+      // Deep atmospheric palette
+      vec3 colorBase = vec3(0.015, 0.015, 0.047); // #04040cish
+      vec3 colorFog1 = vec3(0.039, 0.102, 0.102); // #0a1a1a
+      vec3 colorFog2 = vec3(0.066, 0.133, 0.133); // #112222
 
-    // Subtle mouse interactive blob
-    vec2 mp = u_mouse * 2.0 - 1.0;
-    mp.x *= u_resolution.x / u_resolution.y;
-    mp.y = -mp.y; // WebGL Y is up
-    float bMouse = 0.1 / length(p - mp);
-    color += vec3(0.5, 0.8, 1.0) * bMouse * 0.04;
+      // Mix based on fbm values
+      vec3 color = mix(colorBase, colorFog1, clamp((f * f) * 4.0, 0.0, 1.0));
+      color = mix(color, colorFog2, clamp(length(q), 0.0, 1.0));
+      color = mix(color, vec3(0.01, 0.01, 0.02), clamp(length(r.x), 0.0, 1.0));
 
-    // Organic subtle noise
-    float n = hash(uv * u_time) * 0.015;
-    color += vec3(n);
+      // Density is highest at bottom (uv.y closest to 0 in WebGL)
+      float density = pow(1.0 - uv.y, 1.5) * 1.5 + 0.2;
+      color *= density;
 
-    // 8-second Breathing pulse
-    float pulse = 1.0 + sin(u_time * (6.28318 / 8.0)) * 0.02;
-    color *= pulse;
+      // Subtle Vignette
+      float vignette = length(uv - 0.5) * 1.2;
+      color *= 1.0 - clamp(vignette, 0.0, 1.0);
 
-    gl_FragColor = vec4(color, 1.0);
+      // Darker wisps
+      color -= fbm(st * 3.0 - u_time * 0.3) * 0.15;
+      
+      color = clamp(color, 0.0, 1.0);
+
+      gl_FragColor = vec4(color, 1.0);
   }
 `;
 
-export function ShaderBackground() {
+export function FogBackground() {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -65,7 +98,7 @@ export function ShaderBackground() {
     if (!canvas) return;
 
     const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    if (!gl) return; // Silent CSS fallback
+    if (!gl) return;
 
     const compileShader = (type, source) => {
       const shader = gl.createShader(type);
@@ -87,7 +120,6 @@ export function ShaderBackground() {
     gl.linkProgram(program);
     gl.useProgram(program);
 
-    // Render quad
     const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -99,25 +131,9 @@ export function ShaderBackground() {
 
     const timeLoc = gl.getUniformLocation(program, 'u_time');
     const resLoc = gl.getUniformLocation(program, 'u_resolution');
-    const mouseLoc = gl.getUniformLocation(program, 'u_mouse');
-
-    let mouseX = 0.5, mouseY = 0.5;
-    let ticking = false;
-
-    const handleMouse = (e) => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          mouseX = e.clientX / window.innerWidth;
-          mouseY = e.clientY / window.innerHeight;
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-    window.addEventListener('mousemove', handleMouse, { passive: true });
 
     const resize = () => {
-      // Half resolution for blurry performance optimization
+      // 0.5 pixel ratio for blurry aesthetic and huge perf gains
       const pixelRatio = 0.5;
       canvas.width = window.innerWidth * pixelRatio;
       canvas.height = window.innerHeight * pixelRatio;
@@ -133,7 +149,6 @@ export function ShaderBackground() {
     const render = (time) => {
       const uTime = (time - startTime) * 0.001;
       gl.uniform1f(timeLoc, uTime);
-      gl.uniform2f(mouseLoc, mouseX, mouseY);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       afId = requestAnimationFrame(render);
@@ -143,7 +158,6 @@ export function ShaderBackground() {
     return () => {
       cancelAnimationFrame(afId);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('mousemove', handleMouse);
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
@@ -155,7 +169,7 @@ export function ShaderBackground() {
     <canvas 
       ref={canvasRef} 
       className="fixed inset-0 w-[100vw] h-[100vh] z-0 pointer-events-none"
-      style={{ willChange: 'transform', backgroundColor: '#030308' }}
+      style={{ willChange: 'transform', backgroundColor: '#04040c' }}
     />
   );
 }

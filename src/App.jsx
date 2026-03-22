@@ -23,20 +23,7 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState(null);
   
-  const [games, setGames] = useState([
-    { id: 'app_1091500', name: 'Cyberpunk 2077', status: 'playing', steamAppId: '1091500' },
-    { id: 'app_1593500', name: 'God of War', status: 'completed', steamAppId: '1593500' },
-    { id: 'app_1174180', name: 'Red Dead R. 2', status: 'playing', steamAppId: '1174180' },
-    { id: 'app_2215430', name: 'Ghost of Tsushima', status: 'backlog', steamAppId: '2215430' },
-    { id: 'app_1888930', name: 'The Last of Us', status: 'wishlist', steamAppId: '1888930' },
-    { id: 'app_271590',  name: 'GTA V', status: 'dropped', steamAppId: '271590' },
-    { id: 'demo_1', name: 'Hollow Knight', status: 'playing' },
-    { id: 'demo_2', name: 'Celeste', status: 'completed' },
-    { id: 'demo_3', name: 'Hades', status: 'backlog' },
-    { id: 'demo_4', name: 'Outer Wilds', status: 'wishlist' },
-    { id: 'demo_5', name: 'Disco Elysium', status: 'dropped' },
-    { id: 'demo_6', name: 'Stardew Valley', status: 'playing' }
-  ]);
+  const [games, setGames] = useState([]);
 
   const handleFilterChange = (id, label, pos = {x:0, y:0}) => {
     if (id === 'add') {

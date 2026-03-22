@@ -20,19 +20,8 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
   const isDimmed = hoveredCardId && hoveredCardId !== game.id;
   const isTouch = shouldReduceMotion || (typeof window !== 'undefined' && window.matchMedia("(pointer: coarse)").matches);
 
-  const [origin, setOrigin] = useState('center');
-
-  const handleMouseEnter = (e) => {
-    if (isTouch) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ww = window.innerWidth;
-    
-    // Dynamic breakout origin detection to avoid clipping screen edges
-    if (rect.left < ww * 0.2) setOrigin('left');
-    else if (rect.right > ww * 0.8) setOrigin('right');
-    else setOrigin('center');
-    
-    if (setHoveredCardId) setHoveredCardId(game.id);
+  const handleMouseEnter = () => {
+    if (!isTouch && setHoveredCardId) setHoveredCardId(game.id);
   };
 
   const handleMouseLeave = () => {
@@ -57,7 +46,7 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
   };
   const statusColor = statusColors[game?.status] || '#00d4ff';
 
-  // Entry transitions (kept from prior version)
+  // Entry transitions
   const [randX] = useState(() => (Math.random() - 0.5) * 3000);
   const [randY] = useState(() => (Math.random() - 0.5) * 3000);
   const [randR] = useState(() => (Math.random() - 0.5) * 1080);
@@ -98,7 +87,6 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
   };
 
   return (
-    // Outer placeholder maintains grid structure during absolute breakout
     <motion.div
       layout
       initial={initial}
@@ -116,12 +104,7 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
         onMouseMove={handleMouseMove}
         animate={{
           opacity: isDimmed ? 0.35 : 1,
-          scale: isDimmed ? 0.96 : 1,
-          top: isExpanded ? '-30%' : '0%',
-          left: isExpanded ? (origin === 'left' ? '0%' : origin === 'right' ? 'auto' : '-60%') : '0%',
-          right: isExpanded ? (origin === 'right' ? '0%' : 'auto') : 'auto',
-          width: isExpanded ? '220%' : '100%',
-          height: isExpanded ? '160%' : '100%',
+          scale: isExpanded ? 1.18 : isDimmed ? 0.96 : 1,
         }}
         transition={{ type: 'spring', stiffness: 280, damping: 26 }}
         style={shouldReduceMotion ? {} : { 
@@ -129,8 +112,8 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
           rotateY: isExpanded ? rotateY : 0, 
           transformStyle: "preserve-3d" 
         }}
-        className={`absolute rounded-xl flex flex-col overflow-hidden bg-[#0d0d1a] transition-shadow duration-300 ${
-           isExpanded ? 'z-50 shadow-[0_30px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(0,212,255,0.2)]' : 'z-10 shadow-lg cursor-pointer'
+        className={`absolute inset-0 w-full h-full rounded-xl flex flex-col overflow-hidden bg-[#0d0d1a] transition-shadow duration-300 ${
+           isExpanded ? 'shadow-[0_20px_40px_rgba(0,0,0,0.8),0_0_20px_rgba(0,212,255,0.15)] ring-1 ring-[#00d4ff]/20' : 'shadow-lg cursor-pointer'
         }`}
       >
         {/* Steam CDN Cinematic Assets */}
@@ -142,7 +125,7 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
              transition={{ duration: 0.4 }}
              className="absolute inset-0 z-0 pointer-events-none"
           >
-            {/* Ken Burns Background */}
+            {/* Background art */}
             <motion.img 
               src={`https://cdn.akamai.steamstatic.com/steam/apps/${game.steamAppId}/library_hero.jpg`}
               loading="lazy"
@@ -151,76 +134,70 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
               animate={{ scale: [1, 1.06, 1] }}
               transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
             />
-            {/* Character Mask Overlay */}
+            {/* Character overlay on right */}
             <img 
               src={`https://cdn.akamai.steamstatic.com/steam/apps/${game.steamAppId}/library_600x900.jpg`}
               loading="lazy"
-              className="absolute right-0 bottom-0 h-[120%] object-contain"
+              className="absolute right-0 bottom-0 h-full w-[80%] object-cover object-right-bottom"
               style={{ 
-                 WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 25%)',
-                 maskImage: 'linear-gradient(to right, transparent 0%, black 25%)' 
+                 WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 50%)',
+                 maskImage: 'linear-gradient(to right, transparent 0%, black 50%)' 
               }}
             />
           </motion.div>
         )}
 
-        {/* Fallback gradient / Overlay gradient */}
-        <div className={`absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a] pointer-events-none ${isExpanded ? 'opacity-90 md:opacity-75' : 'opacity-90'} z-10 transition-opacity`} />
+        {/* Maintain readability gradient overlay */}
+        <div className={`absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a] pointer-events-none ${isExpanded ? 'opacity-80' : 'opacity-90'} z-10 transition-opacity`} />
         
-        {/* Specular 3D Highlight Tracker */}
+        {/* Specular 3D Highlight */}
         {isExpanded && !isTouch && (
             <motion.div
               className="absolute pointer-events-none z-50 mix-blend-screen opacity-15"
               style={{
                 width: 120, height: 120, borderRadius: '50%',
                 background: 'radial-gradient(circle, rgba(255,255,255,1) 0%, transparent 70%)',
-                // Offset the center based on container size
+                // Offset the center based on container size dynamically
                 left: useTransform(smoothX, [-1, 1], [-60, 200]),
                 top: useTransform(smoothY, [-1, 1], [-60, 200]),
               }}
             />
         )}
 
-        {/* Actionable Content Layer */}
-        <div className="relative z-20 flex flex-col justify-end h-full p-4 lg:p-6" style={shouldReduceMotion ? {} : { transform: "translateZ(30px)" }}>
+        {/* Main Interface Content */}
+        <div className="relative z-20 flex flex-col justify-end h-full p-4" style={shouldReduceMotion ? {} : { transform: "translateZ(30px)" }}>
            {isExpanded ? (
                <motion.div 
                  initial="hidden" animate="visible" exit="hidden"
                  variants={{ visible: { transition: { staggerChildren: 0.04 } } }}
-                 className="flex flex-col gap-1 w-3/4 max-w-[280px]"
+                 className="flex flex-col gap-1 w-full"
                >
                  <motion.div variants={contentVariants} className="flex items-center gap-2 mb-2">
                    <div className="w-2 h-2 rounded-full shadow-[0_0_5px_currentColor]" style={{ backgroundColor: statusColor, color: statusColor }} />
-                   <span className="text-[0.6rem] font-bold tracking-widest uppercase" style={{ color: statusColor }}>{game.status}</span>
+                   <span className="text-[0.5rem] font-bold tracking-widest uppercase" style={{ color: statusColor }}>{game.status}</span>
                  </motion.div>
                  
-                 <motion.h3 variants={contentVariants} className="font-heading text-3xl lg:text-4xl text-white font-bold drop-shadow-lg leading-tight mb-1">{game.name}</motion.h3>
+                 <motion.h3 variants={contentVariants} className="font-heading text-xl text-white font-bold drop-shadow-lg leading-tight mb-1 truncate">{game.name}</motion.h3>
                  
-                 <motion.p variants={contentVariants} className="text-white/40 text-[10px] lg:text-xs font-medium tracking-wide mb-4">STUDIO • ACTION • DEFAULT</motion.p>
+                 <motion.p variants={contentVariants} className="text-white/40 text-[9px] font-medium tracking-wide mb-3 truncate">ACTION • RECORDED</motion.p>
                  
-                 <motion.div variants={contentVariants} className="flex items-center gap-1 mb-4 text-[#e8c06a]">
-                    <Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 opacity-30" />
-                 </motion.div>
-                 
-                 <motion.div variants={contentVariants} className="flex items-center gap-2 text-white/50 text-xs mb-6 font-mono">
-                    <Clock className="w-3 h-3" /> {Math.floor(Math.random() * 50) + 1} hrs on record
+                 <motion.div variants={contentVariants} className="flex items-center gap-1 mb-3 text-[#e8c06a]">
+                    <Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 fill-current" /><Star className="w-3 h-3 opacity-30" />
                  </motion.div>
 
-                 {/* Progress Line */}
-                 <motion.div variants={contentVariants} className="w-full h-[2px] bg-white/10 rounded-full mb-6 overflow-hidden">
+                 <motion.div variants={contentVariants} className="w-full h-[2px] bg-white/10 rounded-full mb-4 overflow-hidden">
                     <div className="h-full rounded-full shadow-[0_0_10px_currentColor]" style={{ 
                       width: game.status==='completed'?'100%':game.status==='playing'?'45%':'0%', 
                       backgroundColor: statusColor, color: statusColor 
                     }} />
                  </motion.div>
 
-                 {/* CTA Buttons */}
-                 <motion.div variants={contentVariants} className="flex items-center gap-3">
-                    <button className="flex-1 bg-white/10 hover:bg-white/20 border border-white/10 text-white text-[10px] lg:text-xs font-bold tracking-wider uppercase py-3 rounded flex items-center justify-center gap-2 transition-colors">
-                      <Info className="w-4 h-4" /> View Details
+                 <motion.div variants={contentVariants} className="flex items-center gap-2">
+                    <button className="flex-1 bg-white/10 hover:bg-white/20 border border-white/10 text-white text-[9px] font-bold tracking-wider uppercase py-2 rounded flex items-center justify-center gap-1 transition-colors">
+                      <Info className="w-3 h-3" /> View
                     </button>
-                    <button className="w-10 h-10 shrink-0 bg-white/5 hover:bg-white/15 border border-white/10 text-white rounded flex items-center justify-center transition-colors">
-                      <Edit2 className="w-4 h-4" />
+                    <button className="w-8 h-8 shrink-0 bg-white/5 hover:bg-white/15 border border-white/10 text-white rounded flex items-center justify-center transition-colors">
+                      <Edit2 className="w-3 h-3" />
                     </button>
                  </motion.div>
                </motion.div>
@@ -229,7 +206,7 @@ export function GameCard({ game, index, transitionType, hoveredCardId, setHovere
                   <div className="absolute top-3 right-3 z-40 flex items-center justify-center">
                     <div className="relative w-2 h-2 rounded-full shadow-[0_0_5px_currentColor]" style={{ backgroundColor: statusColor, color: statusColor }} />
                   </div>
-                  <h3 className="font-heading text-lg lg:text-xl text-center text-white break-words drop-shadow-lg">{game.name}</h3>
+                  <h3 className="font-heading text-lg text-center text-white break-words drop-shadow-lg">{game.name}</h3>
                </div>
            )}
         </div>

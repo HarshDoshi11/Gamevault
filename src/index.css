@@ -47,3 +47,23 @@
     text-shadow: 0 0 10px var(--color-neon-blue);
   }
 }
+
+@keyframes rgb-glitch-split {
+  0% { transform: translate(3px, -2px); backdrop-filter: hue-rotate(90deg) contrast(1.5); }
+  25% { transform: translate(-3px, 1px); backdrop-filter: hue-rotate(-90deg) contrast(2); }
+  50% { transform: translate(2px, 2px); backdrop-filter: invert(0.8) contrast(1.2); }
+  75% { transform: translate(-2px, -1px); backdrop-filter: hue-rotate(45deg) contrast(1.8); }
+  100% { transform: translate(0px, 0px); backdrop-filter: none; }
+}
+
+.glitch-screen-overlay {
+  animation: rgb-glitch-split 0.05s infinite;
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    rgba(255,0,0,0.1) 2px,
+    transparent 4px,
+    rgba(0,212,255,0.1) 6px
+  );
+  mix-blend-mode: color-dodge;
+}

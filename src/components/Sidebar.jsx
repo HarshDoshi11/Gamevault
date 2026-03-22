@@ -1,7 +1,9 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { LayoutGrid, Play, CheckCircle2, XCircle, Clock, Star, Plus } from 'lucide-react';
 
 export function Sidebar({ activeFilter, onFilterChange }) {
+  const shouldReduceMotion = useReducedMotion();
+
   const tabs = [
     { id: 'all', label: 'All', icon: LayoutGrid, color: '#00d4ff' },
     { id: 'playing', label: 'Playing', icon: Play, color: '#55e8a0' },
@@ -18,10 +20,8 @@ export function Sidebar({ activeFilter, onFilterChange }) {
       transition={{ type: "spring", stiffness: 300, damping: 25 }}
       className="fixed left-0 top-0 bottom-0 z-50 flex flex-col items-start bg-[rgba(8,8,20,0.92)] backdrop-blur-[20px] border-r border-[#00d4ff]/10 overflow-hidden group hover:shadow-[5px_0_30px_rgba(0,212,255,0.05)]"
     >
-      {/* Subtle left border cyan glow */}
       <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gradient-to-b from-transparent via-[#00d4ff]/30 to-transparent" />
 
-      {/* Logo Area */}
       <div className="h-[80px] w-full flex items-center px-[18px] shrink-0 border-b border-white/5">
         <span className="font-heading text-2xl tracking-[0.22em] text-white whitespace-nowrap">
           <span className="group-hover:hidden">V<span className="text-[#e8c06a]">.</span></span>
@@ -29,7 +29,6 @@ export function Sidebar({ activeFilter, onFilterChange }) {
         </span>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 w-full flex flex-col gap-1 py-6 px-2">
         {tabs.map((tab) => {
           const isActive = activeFilter === tab.id;
@@ -41,7 +40,6 @@ export function Sidebar({ activeFilter, onFilterChange }) {
               onClick={() => onFilterChange(tab.id, tab.label)}
               className="relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-white/5 transition-colors group/btn"
             >
-              {/* PS5-style indicator bar on the left edge if active */}
               {isActive && (
                 <motion.div
                   layoutId="active-indicator"
@@ -51,22 +49,32 @@ export function Sidebar({ activeFilter, onFilterChange }) {
                 />
               )}
               
-              <div className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${isActive ? 'opacity-100' : 'opacity-40 group-hover/btn:opacity-100'}`} style={{ color: isActive ? tab.color : 'white' }}>
+              <motion.div 
+                animate={isActive && !shouldReduceMotion ? { rotate: [0, -8, 8, -4, 4, 0] } : { rotate: 0 }}
+                transition={{ duration: 0.3 }}
+                className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${isActive ? 'opacity-100' : 'opacity-40 group-hover/btn:opacity-100'}`} 
+                style={{ color: isActive ? tab.color : 'white' }}
+              >
                 <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
-              </div>
+              </motion.div>
               
-              <span 
-                className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 ${isActive ? 'text-white' : 'text-white/40 group-hover/btn:text-white'}`}
+              <motion.span 
+                animate={
+                  !isActive ? { opacity: 0 } 
+                  : shouldReduceMotion ? { opacity: 1 } 
+                  : { opacity: [1, 0.3, 1, 0.5, 1] }
+                }
+                transition={{ duration: isActive ? 0.5 : 0.2 }}
+                className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap group-hover:opacity-100 ${isActive ? 'text-white' : 'text-white/40 group-hover/btn:text-white'}`}
                 style={{ color: isActive ? tab.color : undefined }}
               >
                 {tab.label}
-              </span>
+              </motion.span>
             </button>
           );
         })}
       </nav>
 
-      {/* Add Button at bottom */}
       <div className="w-full px-2 py-4 border-t border-white/5 shrink-0">
         <button 
           onClick={() => onFilterChange('add', 'ADD GAME')}

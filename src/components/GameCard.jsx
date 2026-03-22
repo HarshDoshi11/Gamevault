@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { motion, useMotionValue, useTransform, useSpring, useReducedMotion } from 'framer-motion';
 
-export function GameCard({ game, index }) {
+export function GameCard({ game, index, transitionType }) {
   const cardRef = useRef(null);
   const [isHovered, setIsHovered] = useState(false);
   const shouldReduceMotion = useReducedMotion();
@@ -25,12 +25,6 @@ export function GameCard({ game, index }) {
     mouseY.set(y);
   };
 
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-    mouseX.set(0);
-    mouseY.set(0);
-  };
-
   const statusColors = {
     playing: '#55e8a0',
     completed: '#5599e8',
@@ -40,31 +34,62 @@ export function GameCard({ game, index }) {
   };
   const statusColor = statusColors[game?.status] || '#00d4ff';
 
-  const slamSpring = { type: 'spring', stiffness: 400, damping: 28 };
+  // --- Dynamic Transitions ---
+  const [randX] = useState(() => (Math.random() - 0.5) * 3000);
+  const [randY] = useState(() => (Math.random() - 0.5) * 3000);
+  const [randR] = useState(() => (Math.random() - 0.5) * 1080);
+
+  let initial = { opacity: 0, y: -150, scale: 1.1, x: 0, rotate: 0, zIndex: 1 };
+  let exit = { opacity: 0, scale: 0.95, x: 0, y: 0, rotate: 0, zIndex: 1 };
+  let transitionOpts = { type: 'spring', stiffness: 400, damping: 28, delay: index * 0.04 };
+  let exitTransition = { duration: 0.3 };
+
+  if (transitionType === 'all') {
+    initial = { opacity: 0, scale: 0.2, x: 0, y: 0, rotate: 0 };
+    exit = { opacity: 0, x: randX, y: randY, rotate: randR, scale: 0.5 };
+    exitTransition = { duration: 0.6, ease: "easeIn" };
+    transitionOpts = { type: 'spring', stiffness: 300, damping: 25, delay: index * 0.03 };
+  } else if (transitionType === 'playing') {
+    exit = { opacity: 0 };
+    exitTransition = { duration: 0.05 }; // Fast hide for CRT
+  } else if (transitionType === 'completed') {
+    initial = { opacity: 0, scale: 0.9, y: 20 };
+  } else if (transitionType === 'dropped') {
+    exit = { opacity: 0 };
+    exitTransition = { duration: 0 }; // Hard cut for static
+    transitionOpts.delay = 0; // Slam all instantly
+  } else if (transitionType === 'backlog') {
+    initial = { opacity: 0, scale: 0.4, y: 0, zIndex: -10 };
+    exit = { opacity: 0, scale: 1.8, y: 0, zIndex: 100 };
+    exitTransition = { duration: 0.6, ease: "easeIn" };
+    transitionOpts = { type: 'spring', stiffness: 200, damping: 25, delay: index * 0.05 };
+  } else if (transitionType === 'wishlist') {
+    initial = { opacity: 0, scale: 1.5, y: -50 };
+  }
+
+  if (shouldReduceMotion) {
+    initial = { opacity: 0, scale: 1, x: 0, y: 0 };
+    exit = { opacity: 0, scale: 1, x: 0, y: 0 };
+    transitionOpts = { duration: 0.3 };
+    exitTransition = { duration: 0.3 };
+  }
 
   return (
     <motion.div
       layout
-      // Heavy slam dropping in from -150px
-      initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -150, scale: shouldReduceMotion ? 1 : 1.1 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ 
-        ...(shouldReduceMotion ? { duration: 0.3 } : slamSpring), 
-        delay: index * 0.04 
-      }}
+      initial={initial}
+      animate={{ opacity: 1, y: 0, scale: 1, x: 0, rotate: 0 }}
+      exit={exit}
+      transition={{ ...transitionOpts, exit: exitTransition }}
       className="perspective-1000 w-full"
+      style={{ zIndex: initial.zIndex }}
     >
       <motion.div
         ref={cardRef}
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={handleMouseLeave}
-        style={shouldReduceMotion ? {} : {
-          rotateX,
-          rotateY,
-          transformStyle: "preserve-3d",
-        }}
+        onMouseLeave={() => { setIsHovered(false); mouseX.set(0); mouseY.set(0); }}
+        style={shouldReduceMotion ? {} : { rotateX, rotateY, transformStyle: "preserve-3d" }}
         className="relative group cursor-pointer aspect-[3/4] rounded-xl flex flex-col justify-end overflow-hidden p-4 bg-[#0d0d1a] transition-all duration-300"
       >
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a]/90 z-10" />

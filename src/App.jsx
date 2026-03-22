@@ -7,6 +7,7 @@ import { AnimatedCounter } from './components/AnimatedCounter';
 import { MagneticButton } from './components/MagneticButton';
 import { GameCard } from './components/GameCard';
 import { Modal } from './components/Modal';
+import { TVStatic, CRTPower, TrophyBurst, StarScatter } from './components/Transitions';
 
 export default function App() {
   const { scrollY } = useScroll();
@@ -16,16 +17,24 @@ export default function App() {
 
   const [activeFilter, setActiveFilter] = useState('all');
   const [displayedFilter, setDisplayedFilter] = useState('all');
+  const [transitionType, setTransitionType] = useState('all');
+  const [clickPos, setClickPos] = useState({ x: 0, y: 0 });
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [games, setGames] = useState([]); 
+  
+  // Starting out with 12 games in different statuses to be able to demonstrate transitions properly
+  const [games, setGames] = useState(Array.from({length: 12}).map((_, i) => ({
+    id: `demo_${i}`,
+    name: `Game ${i+1}`,
+    status: ['playing', 'completed', 'dropped', 'backlog', 'wishlist'][i % 5]
+  })));
 
   const handleAddDemoGame = () => {
     setGames([{ id: Date.now(), name: `Game ${games.length + 1}`, status: activeFilter !== 'all' ? activeFilter : 'playing' }, ...games]);
     setIsModalOpen(false);
   };
 
-  const handleFilterChange = (id, label) => {
+  const handleFilterChange = (id, label, pos = {x:0, y:0}) => {
     if (id === 'add') {
       setIsModalOpen(true);
       return;
@@ -33,6 +42,8 @@ export default function App() {
     if (id === activeFilter || isTransitioning) return;
 
     setActiveFilter(id);
+    setTransitionType(id);
+    setClickPos(pos);
     setIsTransitioning(true);
 
     if (shouldReduceMotion) {
@@ -41,17 +52,23 @@ export default function App() {
       return;
     }
 
-    // Sequence timing
-    // 0-150ms: Glitch (handled by Framer Motion delayed mounting)
-    // 150-250ms: Flashbang
-    // 250-550ms: Wipe panel slides across. At 400ms it fully covers the screen.
+    let switchDelay = 400;
+    let totalDelay = 1200;
+
+    if (id === 'all') { switchDelay = 600; totalDelay = 1400; }
+    else if (id === 'playing') { switchDelay = 300; totalDelay = 1000; }
+    else if (id === 'completed') { switchDelay = 400; totalDelay = 1200; }
+    else if (id === 'dropped') { switchDelay = 400; totalDelay = 800; }
+    else if (id === 'backlog') { switchDelay = 600; totalDelay = 1400; }
+    else if (id === 'wishlist') { switchDelay = 400; totalDelay = 1200; }
+
     setTimeout(() => {
       setDisplayedFilter(id);
-    }, 400);
+    }, switchDelay);
 
     setTimeout(() => {
       setIsTransitioning(false);
-    }, 1200); // Wait for grid slam to complete before unlocking UI
+    }, totalDelay);
   };
 
   const displayedGames = displayedFilter === 'all' ? games : games.filter(g => g.status === displayedFilter);
@@ -61,38 +78,15 @@ export default function App() {
       <Sidebar activeFilter={activeFilter} onFilterChange={handleFilterChange} />
       
       <Layout>
-        {/* Hardcore Transition Overlay */}
+        {/* Dynamic Transition Overlays */}
         <AnimatePresence>
           {isTransitioning && !shouldReduceMotion && (
-            <div className="fixed inset-0 z-[100] pointer-events-none">
-              {/* 1. Glitch Burst (0s to 0.15s) */}
-              <motion.div
-                initial={{ opacity: 1 }}
-                animate={{ opacity: 0 }}
-                transition={{ duration: 0.01, delay: 0.15 }}
-                className="absolute inset-0 glitch-screen-overlay"
-              />
-
-              {/* 2. Flashbang (0.15s to 0.25s) */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: [0, 1, 0] }}
-                transition={{ duration: 0.1, delay: 0.15, ease: "linear" }}
-                className="absolute inset-0 bg-[#00d4ff] mix-blend-color-dodge shadow-[inset_0_0_100vw_#fff]"
-              />
-
-              {/* 3. Screen Wipe Panel (0.25s to 0.55s) */}
-              <motion.div
-                initial={{ x: "-100%" }}
-                animate={{ x: "100%" }}
-                transition={{ 
-                  duration: 0.3, 
-                  delay: 0.25, 
-                  ease: [0.76, 0, 0.24, 1] 
-                }}
-                className="absolute inset-0 bg-[#050510] border-r-4 border-[#00d4ff] shadow-[10px_0_50px_rgba(0,212,255,0.8)] z-50"
-              />
-            </div>
+            <>
+              {transitionType === 'playing' && <CRTPower key="crt" />}
+              {transitionType === 'dropped' && <TVStatic key="static" />}
+              {transitionType === 'completed' && <TrophyBurst key="trophy" />}
+              {transitionType === 'wishlist' && <StarScatter key="stars" originX={clickPos.x} originY={clickPos.y} />}
+            </>
           )}
         </AnimatePresence>
 
@@ -136,7 +130,7 @@ export default function App() {
               <div className="w-[1px] h-[50px] bg-gradient-to-b from-transparent via-white/20 to-transparent" />
               <div className="flex flex-col items-center">
                 <span className="font-heading text-5xl text-[#00d4ff] mb-2 font-light drop-shadow-[0_0_15px_rgba(0,212,255,0.4)]">
-                  <AnimatedCounter value={0} />
+                  <AnimatedCounter value={games.filter(g => g.status === 'completed').length} />
                 </span>
                 <span className="text-[0.6rem] font-bold tracking-[0.2em] uppercase text-white/40">Completed</span>
               </div>
@@ -151,7 +145,7 @@ export default function App() {
           </motion.div>
         </section>
 
-        <main className="w-full max-w-[1400px] px-8 py-12 flex flex-col items-center min-h-[50vh]">
+        <main className="w-full max-w-[1400px] px-8 py-12 flex flex-col items-center min-h-[50vh] relative z-20">
           <div className="w-full flex justify-between items-center mb-10 border-b border-white/10 pb-4">
             <h2 className="font-[Syne] text-2xl font-bold tracking-[0.15em] text-white/80 uppercase">
               {displayedFilter === 'all' ? 'Collection' : displayedFilter}
@@ -167,21 +161,16 @@ export default function App() {
           </div>
 
           <AnimatePresence mode="wait">
-            {(!isTransitioning || shouldReduceMotion) && (
+            {(!isTransitioning || shouldReduceMotion || ['all', 'backlog'].includes(transitionType)) && (
               <motion.div 
                 key={displayedFilter}
                 className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
               >
                 {displayedGames.length === 0 ? (
-                  <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="col-span-full flex flex-col items-center justify-center py-32"
-                  >
+                  <motion.div className="col-span-full flex flex-col items-center justify-center py-32">
                     <Gamepad2 className="w-24 h-24 text-white/10 mb-6 drop-shadow-[0_0_20px_rgba(255,255,255,0.05)]" />
                     <h3 className="font-[Syne] text-3xl font-bold text-white/30 mb-4 tracking-wider uppercase">Vault Empty</h3>
                     <p className="text-white/40 text-sm font-medium tracking-wide mb-10 max-w-md text-center">Your collection is waiting to be built. Press the Add Game button to initiate a new sequence.</p>
-                    
                     <MagneticButton onClick={() => setIsModalOpen(true)}>
                       <div className="bg-[#e8c06a]/10 border border-[#e8c06a]/50 text-[#e8c06a] hover:bg-[#e8c06a] hover:text-[#05050a] font-bold text-[0.8rem] tracking-[0.2em] uppercase px-10 py-4 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(232,192,106,0.1)] hover:shadow-[0_0_40px_rgba(232,192,106,0.4)] border-b-4 hover:translate-y-[2px] hover:border-b hover:border-t-4 hover:border-t-transparent hover:border-b-transparent">
                         INITIATE ADD
@@ -191,7 +180,7 @@ export default function App() {
                 ) : (
                   <>
                     {displayedGames.map((g, i) => (
-                      <GameCard key={g.id} game={g} index={i} />
+                      <GameCard key={g.id} game={g} index={i} transitionType={transitionType} />
                     ))}
                     <motion.div
                       layout

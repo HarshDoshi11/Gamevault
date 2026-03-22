@@ -13,19 +13,42 @@ export function Sidebar({ activeFilter, onFilterChange }) {
     { id: 'wishlist', label: 'Wishlist', icon: Star, color: '#e8c06a' },
   ];
 
+  const sidebarVariants = {
+    open: { 
+      width: 220, 
+      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.03 } 
+    },
+    closed: { 
+      width: 56, 
+      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.01, staggerDirection: -1 } 
+    }
+  };
+
+  const labelVariants = {
+    open: { opacity: 1, x: 0, transition: { duration: 0.2 } },
+    closed: { opacity: 0, x: -10, transition: { duration: 0.1 } }
+  };
+
+  const handleSidebarClick = (e, tab) => {
+    // Record click position for particle burst
+    const rect = e.currentTarget.getBoundingClientRect();
+    onFilterChange(tab.id, tab.label, { x: rect.left + rect.width/2, y: rect.top + rect.height/2 });
+  };
+
   return (
     <motion.aside
-      initial={{ width: 56 }}
-      whileHover={{ width: 220 }}
-      transition={{ type: "spring", stiffness: 300, damping: 25 }}
-      className="fixed left-0 top-0 bottom-0 z-50 flex flex-col items-start bg-[rgba(8,8,20,0.92)] backdrop-blur-[20px] border-r border-[#00d4ff]/10 overflow-hidden group hover:shadow-[5px_0_30px_rgba(0,212,255,0.05)]"
+      initial="closed"
+      animate="closed"
+      whileHover="open"
+      variants={shouldReduceMotion ? {} : sidebarVariants}
+      className="fixed left-0 top-0 bottom-0 z-50 flex flex-col items-start bg-[rgba(8,8,20,0.92)] backdrop-blur-[20px] border-r border-[#00d4ff]/10 overflow-hidden group shadow-[5px_0_30px_rgba(0,212,255,0.05)]"
     >
       <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gradient-to-b from-transparent via-[#00d4ff]/30 to-transparent" />
 
       <div className="h-[80px] w-full flex items-center px-[18px] shrink-0 border-b border-white/5">
         <span className="font-heading text-2xl tracking-[0.22em] text-white whitespace-nowrap">
-          <span className="group-hover:hidden">V<span className="text-[#e8c06a]">.</span></span>
-          <span className="hidden group-hover:inline">VAULT<span className="text-[#e8c06a]">.</span></span>
+          <motion.span variants={{ open:{display:'none'}, closed:{display:'inline'}}} >V<span className="text-[#e8c06a]">.</span></motion.span>
+          <motion.span variants={{ open:{display:'inline'}, closed:{display:'none'}}} >VAULT<span className="text-[#e8c06a]">.</span></motion.span>
         </span>
       </div>
 
@@ -37,7 +60,7 @@ export function Sidebar({ activeFilter, onFilterChange }) {
           return (
             <button
               key={tab.id}
-              onClick={() => onFilterChange(tab.id, tab.label)}
+              onClick={(e) => handleSidebarClick(e, tab)}
               className="relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-white/5 transition-colors group/btn"
             >
               {isActive && (
@@ -59,13 +82,10 @@ export function Sidebar({ activeFilter, onFilterChange }) {
               </motion.div>
               
               <motion.span 
-                animate={
-                  !isActive ? { opacity: 0 } 
-                  : shouldReduceMotion ? { opacity: 1 } 
-                  : { opacity: [1, 0.3, 1, 0.5, 1] }
-                }
+                variants={shouldReduceMotion ? {} : labelVariants}
+                animate={!shouldReduceMotion && isActive ? { opacity: [1, 0.3, 1, 0.5, 1] } : undefined }
                 transition={{ duration: isActive ? 0.5 : 0.2 }}
-                className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap group-hover:opacity-100 ${isActive ? 'text-white' : 'text-white/40 group-hover/btn:text-white'}`}
+                className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap origin-left ${isActive ? 'text-white' : 'text-white/40 group-hover/btn:text-white'}`}
                 style={{ color: isActive ? tab.color : undefined }}
               >
                 {tab.label}
@@ -77,15 +97,18 @@ export function Sidebar({ activeFilter, onFilterChange }) {
 
       <div className="w-full px-2 py-4 border-t border-white/5 shrink-0">
         <button 
-          onClick={() => onFilterChange('add', 'ADD GAME')}
+          onClick={(e) => handleSidebarClick(e, { id: 'add', label: 'ADD GAME' })}
           className="relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-[#e8c06a]/10 transition-colors group/btn"
         >
           <div className="shrink-0 flex items-center justify-center w-[20px] text-[#e8c06a] opacity-80 group-hover/btn:opacity-100 transition-colors">
             <Plus size={20} strokeWidth={2.5} />
           </div>
-          <span className="ml-4 text-[0.7rem] font-bold tracking-[0.15em] uppercase whitespace-nowrap text-[#e8c06a] opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <motion.span 
+            variants={shouldReduceMotion ? {} : labelVariants}
+            className="ml-4 text-[0.7rem] font-bold tracking-[0.15em] uppercase whitespace-nowrap text-[#e8c06a]"
+          >
             ADD GAME
-          </span>
+          </motion.span>
         </button>
       </div>
     </motion.aside>

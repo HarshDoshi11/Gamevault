@@ -21,18 +21,22 @@ export default function App() {
   const [clickPos, setClickPos] = useState({ x: 0, y: 0 });
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [hoveredCardId, setHoveredCardId] = useState(null);
   
-  // Starting out with 12 games in different statuses to be able to demonstrate transitions properly
-  const [games, setGames] = useState(Array.from({length: 12}).map((_, i) => ({
-    id: `demo_${i}`,
-    name: `Game ${i+1}`,
-    status: ['playing', 'completed', 'dropped', 'backlog', 'wishlist'][i % 5]
-  })));
-
-  const handleAddDemoGame = () => {
-    setGames([{ id: Date.now(), name: `Game ${games.length + 1}`, status: activeFilter !== 'all' ? activeFilter : 'playing' }, ...games]);
-    setIsModalOpen(false);
-  };
+  const [games, setGames] = useState([
+    { id: 'app_1091500', name: 'Cyberpunk 2077', status: 'playing', steamAppId: '1091500' },
+    { id: 'app_1593500', name: 'God of War', status: 'completed', steamAppId: '1593500' },
+    { id: 'app_1174180', name: 'Red Dead R. 2', status: 'playing', steamAppId: '1174180' },
+    { id: 'app_2215430', name: 'Ghost of Tsushima', status: 'backlog', steamAppId: '2215430' },
+    { id: 'app_1888930', name: 'The Last of Us', status: 'wishlist', steamAppId: '1888930' },
+    { id: 'app_271590',  name: 'GTA V', status: 'dropped', steamAppId: '271590' },
+    { id: 'demo_1', name: 'Hollow Knight', status: 'playing' },
+    { id: 'demo_2', name: 'Celeste', status: 'completed' },
+    { id: 'demo_3', name: 'Hades', status: 'backlog' },
+    { id: 'demo_4', name: 'Outer Wilds', status: 'wishlist' },
+    { id: 'demo_5', name: 'Disco Elysium', status: 'dropped' },
+    { id: 'demo_6', name: 'Stardew Valley', status: 'playing' }
+  ]);
 
   const handleFilterChange = (id, label, pos = {x:0, y:0}) => {
     if (id === 'add') {
@@ -180,7 +184,7 @@ export default function App() {
                 ) : (
                   <>
                     {displayedGames.map((g, i) => (
-                      <GameCard key={g.id} game={g} index={i} transitionType={transitionType} />
+                      <GameCard key={g.id} game={g} index={i} transitionType={transitionType} hoveredCardId={hoveredCardId} setHoveredCardId={setHoveredCardId} />
                     ))}
                     <motion.div
                       layout
@@ -207,11 +211,24 @@ export default function App() {
       </Layout>
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="ADD GAME">
-        <div className="space-y-6">
-          <p className="text-white/50 text-sm tracking-wide leading-relaxed">System ready for new entry. Enter parameters manually or utilize AI cross-reference engine.</p>
-          <MagneticButton onClick={handleAddDemoGame}>
-            <div className="w-full text-center bg-[#00d4ff]/10 border border-[#00d4ff]/30 text-[#00d4ff] hover:bg-[#00d4ff] hover:text-[#05050a] font-bold text-[0.8rem] tracking-[0.15em] uppercase px-8 py-4 rounded transition-all duration-300 shadow-[0_0_20px_rgba(0,212,255,0.1)] hover:shadow-[0_0_30px_rgba(0,212,255,0.4)]">
-              // Execute Test Addition
+        <div className="space-y-6 flex flex-col items-center">
+          <p className="text-white/50 text-sm tracking-wide leading-relaxed text-center">System ready for new entry. Provide basic parameters or hook into Steam CDN.</p>
+          
+          <input id="inputName" type="text" placeholder="Game Name" className="w-full bg-[rgba(8,8,20,0.6)] border border-white/10 text-white px-4 py-3 rounded outline-none focus:border-[#00d4ff]/50 placeholder:text-white/30" />
+          <input id="inputAppId" type="text" placeholder="Steam App ID (optional)" className="w-full bg-[rgba(8,8,20,0.6)] border border-white/10 text-white px-4 py-3 rounded outline-none focus:border-[#00d4ff]/50 placeholder:text-white/30" />
+          
+          <MagneticButton onClick={() => {
+             const nameInput = document.getElementById('inputName');
+             const appIdInput = document.getElementById('inputAppId');
+             const name = nameInput.value || 'Unknown Game';
+             const appId = appIdInput.value;
+             setGames([{ id: Date.now(), name, status: activeFilter !== 'all' ? activeFilter : 'playing', steamAppId: appId || undefined }, ...games]);
+             nameInput.value = '';
+             appIdInput.value = '';
+             setIsModalOpen(false);
+          }}>
+            <div className="w-[180px] text-center bg-[#00d4ff]/10 border border-[#00d4ff]/30 text-[#00d4ff] hover:bg-[#00d4ff] hover:text-[#05050a] font-bold text-[0.8rem] tracking-[0.15em] uppercase px-8 py-4 rounded transition-all duration-300 shadow-[0_0_20px_rgba(0,212,255,0.1)] hover:shadow-[0_0_30px_rgba(0,212,255,0.4)]">
+              // Execute
             </div>
           </MagneticButton>
         </div>

@@ -65,7 +65,7 @@ export function GameCard({ game, index, transitionType }) {
         animate={{
           y: isHovered && !isTouch ? -6 : 0,
           boxShadow: isHovered && !isTouch 
-            ? \`0 0 0 1px \${statusColor}, 0 12px 40px \${statusColor}33\` 
+            ? `0 0 0 1px ${statusColor}, 0 12px 40px ${statusColor}33` 
             : '0 10px 20px rgba(0,0,0,0.5)',
         }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
@@ -79,7 +79,7 @@ export function GameCard({ game, index, transitionType }) {
                animate={{ opacity: 1 }} 
                exit={{ opacity: 0 }} 
                transition={{ duration: 0.25 }}
-               src={\`https://cdn.akamai.steamstatic.com/steam/apps/\${game.steamAppId}/header.jpg\`}
+               src={`https://cdn.akamai.steamstatic.com/steam/apps/${game.steamAppId}/header.jpg`}
                loading="lazy"
                className="absolute inset-0 w-full h-full object-cover z-0"
             />
@@ -87,7 +87,7 @@ export function GameCard({ game, index, transitionType }) {
         </AnimatePresence>
 
         {/* Readability gradient */}
-        <div className={\`absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a] pointer-events-none transition-opacity duration-300 \${isHovered && game?.steamAppId ? 'opacity-55' : 'opacity-90'} z-10\`} />
+        <div className={`absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a] pointer-events-none transition-opacity duration-300 ${isHovered && game?.steamAppId ? 'opacity-55' : 'opacity-90'} z-10`} />
 
         {/* Content Structure */}
         <div className="relative z-20 flex flex-col justify-end h-full p-4 pointer-events-none">
@@ -95,7 +95,7 @@ export function GameCard({ game, index, transitionType }) {
              <div className="w-2 h-2 rounded-full shadow-[0_0_5px_currentColor]" style={{ backgroundColor: statusColor, color: statusColor }} />
            </div>
            
-           <h3 className={\`font-heading text-lg lg:text-xl text-left break-words drop-shadow-lg transition-colors duration-300 \${isHovered ? 'text-white' : 'text-white/80'}\`}>{game.name}</h3>
+           <h3 className={`font-heading text-lg lg:text-xl text-left break-words drop-shadow-lg transition-colors duration-300 ${isHovered ? 'text-white' : 'text-white/80'}`}>{game.name}</h3>
 
            {/* Revealing Subtext */}
            <AnimatePresence>
@@ -121,7 +121,7 @@ export function GameCard({ game, index, transitionType }) {
                exit={{ opacity: 0, scaleX: 0 }}
                transition={{ duration: 0.3, ease: "easeOut" }}
                className="absolute bottom-0 left-0 w-full h-[1px] z-50 pointer-events-none"
-               style={{ backgroundColor: statusColor, boxShadow: \`0 0 10px \${statusColor}\`, transformOrigin: 'left' }}
+               style={{ backgroundColor: statusColor, boxShadow: `0 0 10px ${statusColor}`, transformOrigin: 'left' }}
             />
           )}
         </AnimatePresence>

@@ -14,12 +14,30 @@
   --font-serif: "Cormorant", serif;
 }
 
+@keyframes vault-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vault-ring-a {
+  animation: vault-rotate 140s linear infinite;
+}
+.vault-ring-b {
+  animation: vault-rotate 95s linear infinite reverse;
+}
+.vault-ring-c {
+  animation: vault-rotate 180s linear infinite;
+}
+
 @layer base {
   body {
-    @apply bg-space-900 text-white font-sans antialiased overflow-x-hidden min-h-screen;
-    background-image: 
-      radial-gradient(circle at 15% 50%, rgba(176, 0, 255, 0.08), transparent 25%),
-      radial-gradient(circle at 85% 30%, rgba(0, 240, 255, 0.08), transparent 25%);
+    @apply text-white font-sans antialiased overflow-x-hidden min-h-screen;
+    background-color: #0a0612;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% 30%, rgba(88, 28, 135, 0.12), transparent 55%),
+      radial-gradient(ellipse 70% 45% at 85% 70%, rgba(30, 27, 75, 0.14), transparent 50%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(15, 23, 42, 0.35), transparent 45%);
     background-attachment: fixed;
   }
 

@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { LayoutGrid, Play, CheckCircle2, XCircle, Clock, Star, Plus } from 'lucide-react';
+import { LayoutGrid, Play, CheckCircle2, XCircle, Clock, Star, Plus, User } from 'lucide-react';
 
-export function Sidebar({ activeFilter, onFilterChange }) {
+export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileActive }) {
   const shouldReduceMotion = useReducedMotion();
 
   const tabs = [
@@ -94,6 +94,38 @@ export function Sidebar({ activeFilter, onFilterChange }) {
           );
         })}
       </nav>
+
+      <div className="w-full px-2 py-2 shrink-0 border-t border-white/5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenProfile?.();
+          }}
+          className={`relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-violet-500/10 transition-colors group/btn ${
+            profileActive ? 'bg-violet-500/10' : ''
+          }`}
+        >
+          {profileActive && (
+            <div className="absolute left-0 top-[10%] bottom-[10%] w-[3px] rounded-r-full shadow-[0_0_10px_rgba(167,139,250,0.6)] bg-violet-400" />
+          )}
+          <div
+            className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${
+              profileActive ? 'text-violet-300' : 'opacity-50 group-hover/btn:opacity-100 text-white'
+            }`}
+          >
+            <User size={18} strokeWidth={profileActive ? 2.5 : 2} />
+          </div>
+          <motion.span
+            variants={shouldReduceMotion ? {} : labelVariants}
+            className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap ${
+              profileActive ? 'text-violet-300' : 'text-white/40 group-hover/btn:text-white'
+            }`}
+          >
+            Profile
+          </motion.span>
+        </button>
+      </div>
 
       <div className="w-full px-2 py-4 border-t border-white/5 shrink-0">
         <button 

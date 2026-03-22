@@ -1,0 +1,38 @@
+[36mvite v8.0.1 [32mbuilding client environment for production...[36m[39m
+[2Ktransforming...Error: Could not resolve value for theme function: `theme(colors.neon.blue)`. Consider checking if the path is correct or provide a fallback value to silence this error.
+    at Object.To [as theme] (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:13:5816)
+    at C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:13:6497
+    at _r (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:3:1733)
+    at I (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:3:1377)
+    at ii (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:13:6389)
+    at C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:13:6161
+    at _r (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:3:1733)
+    at I (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:3:1377)
+    at Fe (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:13:6086)
+    at mn (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\tailwindcss\dist\lib.js:38:283)
+✓ 1730 modules transformed.
+[31m✗[39m Build failed in 1.53s
+[31merror during build:
+[31mBuild failed with 1 error:
+
+[plugin vite:css] C:/Users/harrs/OneDrive/Desktop/Study/Gamer/src/index.css:1:0
+CssSyntaxError: [postcss] tailwindcss: C:/Users/harrs/OneDrive/Desktop/Study/Gamer/src/index.css:1:1: Could not resolve value for theme function: `theme(colors.neon.blue)`. Consider checking if the path is correct or provide a fallback value to silence this error.
+    at Input.error (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\postcss\lib\input.js:135:16)
+    at Root.error (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\postcss\lib\node.js:146:32)
+    at Object.Once (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\@tailwindcss\postcss\dist\index.js:10:6913)
+    at async LazyResult.runAsync (C:\Users\harrs\OneDrive\Desktop\Study\Gamer\node_modules\postcss\lib\lazy-result.js:293:11)
+    at async runPostCSS (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:20932:19)
+    at async compilePostCSS (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:20916:6)
+    at async compileCSS (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:20846:26)
+    at async TransformPluginContextImpl.handler (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:20362:47)
+    at async plugin (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/rolldown/dist/shared/bindingify-input-options-DoaqRULI.mjs:1111:16)
+    at async plugin.<computed> (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/rolldown/dist/shared/bindingify-input-options-DoaqRULI.mjs:1575:12)[31m
+    at aggregateBindingErrorsIntoJsError (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/rolldown/dist/shared/error-BO4SlZV_.mjs:48:18)
+    at unwrapBindingResult (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/rolldown/dist/shared/error-BO4SlZV_.mjs:18:128)
+    at #build (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/rolldown/dist/shared/rolldown-build-yQC7KN8K.mjs:3311:34)
+    at async buildEnvironment (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:32817:64)
+    at async Object.build (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:33239:19)
+    at async Object.buildApp (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/chunks/node.js:33236:153)
+    at async CAC.<anonymous> (file:///C:/Users/harrs/OneDrive/Desktop/Study/Gamer/node_modules/vite/dist/node/cli.js:778:3) {
+  errors: [Getter/Setter]
+}[39m

@@ -13,7 +13,7 @@
 ## Phases
 
 ### Phase 1: Setup & Theming Foundation
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Scaffold Vite React app, setup design system (CSS/Tailwind), and build the main layout shell with the dark space theme.
 **Requirements**: REQ-01
 

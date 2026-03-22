@@ -1,216 +1,227 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Layout } from './components/Layout';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { Search, Gamepad2 } from 'lucide-react';
+import { Sidebar } from './components/Sidebar';
+import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
+import { Search, Gamepad2, Plus } from 'lucide-react';
 import { AnimatedCounter } from './components/AnimatedCounter';
 import { MagneticButton } from './components/MagneticButton';
 import { GameCard } from './components/GameCard';
 import { Modal } from './components/Modal';
 
-function App() {
+export default function App() {
   const { scrollY } = useScroll();
   const heroY = useTransform(scrollY, [0, 500], [0, 150]);
   const heroOpacity = useTransform(scrollY, [0, 300], [1, 0]);
 
+  const [activeFilter, setActiveFilter] = useState('all');
+  const [displayedFilter, setDisplayedFilter] = useState('all');
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState('');
+  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [games, setGames] = useState([]); // Empty state
 
-  // Simulated add game for demo
-  const [fakeCounter, setFakeCounter] = useState(0);
   const handleAddDemoGame = () => {
-    setGames([...games, { id: Date.now(), name: `Game ${games.length + 1}` }]);
-    setFakeCounter(prev => prev + 1);
+    setGames([{ id: Date.now(), name: `Game ${games.length + 1}`, status: activeFilter !== 'all' ? activeFilter : 'playing' }, ...games]);
     setIsModalOpen(false);
   };
 
+  const handleFilterChange = (id, label) => {
+    if (id === 'add') {
+      setIsModalOpen(true);
+      return;
+    }
+    if (id === activeFilter || isTransitioning) return;
+
+    setActiveFilter(id);
+    setTransitionLabel(label);
+    setIsTransitioning(true);
+
+    // Sequence:
+    // 0ms: Old grid exits (AnimatePresence takes care of this via exit prop over 300ms)
+    setTimeout(() => {
+      // 300ms: Grid is gone. Switch the displayed filter data, but it waits to enter.
+      setDisplayedFilter(id);
+    }, 300);
+
+    setTimeout(() => {
+      // 1500ms: Transition animations end, unlock
+      setIsTransitioning(false);
+    }, 1500);
+  };
+
+  const displayedGames = displayedFilter === 'all' ? games : games.filter(g => g.status === displayedFilter);
+
   return (
-    <Layout>
-      {/* HERO SECTION */}
-      <section className="min-h-[52vh] relative flex items-end pt-32 pb-10 px-10 overflow-hidden">
-        {/* Parallax Hero Content */}
-        <motion.div 
-          style={{ y: heroY, opacity: heroOpacity }}
-          className="relative z-10 max-w-[620px]"
-        >
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }} // staggered after header
-            className="flex items-center gap-3 text-[0.68rem] font-semibold tracking-[0.22em] uppercase text-[#e8c06a] mb-3"
-          >
-            <div className="w-[22px] h-[1px] bg-[#e8c06a]" />
-            Your Game Library
-          </motion.div>
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.3 }}
-            className="font-heading text-[clamp(3.2rem,9vw,7rem)] leading-[0.88] tracking-[0.04em] mb-4 drop-shadow-lg"
-          >
-            GAME<br/>VAULT
-          </motion.h1>
-          
-          <motion.p 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.7, delay: 0.45 }}
-            className="font-serif italic text-[1.05rem] text-white/50 leading-[1.65] max-w-[380px] mb-8"
-          >
-            Track every adventure, every world, every victory.
-          </motion.p>
-          
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.6 }}
-            className="flex gap-7 items-center"
-          >
-            <div className="flex flex-col">
-              <span className="font-heading text-4xl text-[#e8c06a] leading-none mb-1">
-                <AnimatedCounter value={games.length} />
-              </span>
-              <span className="text-[0.65rem] font-medium tracking-[0.17em] uppercase text-white/20">Games</span>
-            </div>
-            <div className="w-[1px] h-[42px] bg-white/10" />
-            <div className="flex flex-col">
-              <span className="font-heading text-4xl text-[#e8c06a] leading-none mb-1">
-                <AnimatedCounter value={0} />
-              </span>
-              <span className="text-[0.65rem] font-medium tracking-[0.17em] uppercase text-white/20">Completed</span>
-            </div>
-            <div className="w-[1px] h-[42px] bg-white/10" />
-            <div className="flex flex-col">
-              <span className="font-heading text-4xl text-[#e8c06a] leading-none mb-1">
-                <AnimatedCounter value={groupsLoggedHours()} />
-              </span>
-              <span className="text-[0.65rem] font-medium tracking-[0.17em] uppercase text-white/20">Hours Logged</span>
-            </div>
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* MAIN CONTENT */}
-      <main className="px-10 py-8 max-w-[1440px] mx-auto overflow-hidden">
-        {/* Filter Bar */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.75, duration: 0.5 }}
-          className="flex flex-wrap items-center gap-3 mb-10"
-        >
-          <FilterChip label="All" count={games.length} isActive />
-          <FilterChip label="Playing" count={0} color="text-[#55e8a0]" />
-          <FilterChip label="Completed" count={0} color="text-[#5599e8]" />
-          <FilterChip label="Dropped" count={0} color="text-[#e85a5a]" />
-          <FilterChip label="Backlog" count={0} />
-          <FilterChip label="Wishlist" count={0} color="text-[#e8c06a]" />
-
-          <div className="ml-auto relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-[#e8c06a] transition-colors" />
-            <input 
-              type="text" 
-              placeholder="Search your vault..." 
-              className="bg-white/5 border border-white/5 text-white text-[0.82rem] pl-9 pr-4 py-2.5 rounded-full outline-none focus:border-[#e8c06a]/40 focus:bg-white/10 w-[210px] focus:w-[270px] transition-all duration-300 placeholder:text-white/20 backdrop-blur-md shadow-inner"
-            />
-          </div>
-        </motion.div>
-
-        {/* Section Heading slide in */}
-        <motion.h2 
-          initial={{ opacity: 0, x: -30 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.5 }}
-          className="font-heading text-3xl tracking-widest mb-6 opacity-80"
-        >
-          LIBRARY
-        </motion.h2>
-
-        {/* Grid or Empty State */}
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-          {games.length === 0 ? (
+    <>
+      <Sidebar activeFilter={activeFilter} onFilterChange={handleFilterChange} />
+      
+      <Layout>
+        {/* Cinematic Transition Overlay */}
+        <AnimatePresence>
+          {isTransitioning && (
             <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.9 }}
-              className="col-span-full text-center py-24 text-white/20 flex flex-col items-center"
+              className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center overflow-hidden"
+              initial={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5, delay: 1 }} // Fade out at the very end
             >
+              {/* Cyan PS5 Light Sweep */}
               <motion.div
-                animate={{ y: [0, -10, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-              >
-                <Gamepad2 className="w-20 h-20 mx-auto mb-6 opacity-40 drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]" />
-              </motion.div>
-              <h3 className="font-serif text-3xl text-white/50 mb-3">Nothing here yet</h3>
-              <p className="text-[0.9rem] mb-8 max-w-sm font-light">Add your first game to start building your vault and logging your playtime.</p>
+                initial={{ x: '-100%', opacity: 0 }}
+                animate={{ x: '100%', opacity: [0, 1, 1, 0] }}
+                transition={{ duration: 0.8, ease: "easeInOut", delay: 0.2 }}
+                className="absolute w-[150%] h-[2px] bg-[#00d4ff] shadow-[0_0_30px_5px_rgba(0,212,255,0.8)] -skew-x-45"
+              />
               
-              <MagneticButton onClick={() => setIsModalOpen(true)}>
-                <div className="bg-[#e8c06a] hover:bg-[#f0cc7a] text-[#07070f] font-bold text-[0.75rem] tracking-[0.12em] uppercase px-8 py-3.5 rounded-full shadow-[0_0_20px_rgba(232,192,106,0.3)] hover:shadow-[0_0_30px_rgba(232,192,106,0.5)]">
-                  + ADD GAME
-                </div>
-              </MagneticButton>
-            </motion.div>
-          ) : (
-            <>
-              {games.map((g, i) => (
-                <GameCard key={g.id} game={g} index={i} />
-              ))}
-              {/* Plus Card for adding more */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                onClick={() => setIsModalOpen(true)}
-                className="cursor-pointer glass-panel aspect-[3/4] rounded-2xl flex flex-col items-center justify-center border-dashed border-2 border-white/10 hover:border-[#e8c06a]/50 hover:bg-white/5 transition-all group"
+              {/* Giant Text Reveal */}
+              <motion.h1
+                initial={{ scale: 0.8, opacity: 0, filter: 'blur(20px)' }}
+                animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
+                exit={{ scale: 1.1, opacity: 0, filter: 'blur(10px)' }}
+                transition={{ duration: 0.6, ease: "easeOut", delay: 0.5 }}
+                className="absolute font-[Syne] font-extrabold text-[8vw] tracking-[0.2em] text-white uppercase mix-blend-overlay opacity-80"
               >
-                <div className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center group-hover:scale-110 group-hover:border-[#e8c06a] transition-all">
-                  <span className="text-2xl text-white/50 group-hover:text-[#e8c06a]">+</span>
-                </div>
-              </motion.div>
-            </>
+                {transitionLabel}
+              </motion.h1>
+            </motion.div>
           )}
-        </div>
-      </main>
+        </AnimatePresence>
+
+        {/* HERO SECTION centered */}
+        <section className="min-h-[45vh] w-full max-w-[1000px] relative flex flex-col items-center justify-center pt-20 pb-10 px-10 text-center">
+          <motion.div 
+            style={{ y: heroY, opacity: heroOpacity }}
+            className="relative z-10 w-full flex flex-col items-center"
+          >
+            <motion.div 
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+              className="flex items-center gap-3 text-[0.68rem] font-bold tracking-[0.3em] uppercase text-[#e8c06a] mb-6"
+            >
+              <div className="w-[30px] h-[2px] bg-[#e8c06a] shadow-[0_0_10px_rgba(232,192,106,0.5)]" />
+              Trophy Room
+              <div className="w-[30px] h-[2px] bg-[#e8c06a] shadow-[0_0_10px_rgba(232,192,106,0.5)]" />
+            </motion.div>
+            
+            <motion.h1 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
+              className="font-heading text-[clamp(4rem,10vw,8rem)] leading-[0.85] tracking-wide mb-8 drop-shadow-[0_0_30px_rgba(0,212,255,0.2)] text-white"
+            >
+              GAME<br/>VAULT
+            </motion.h1>
+            
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.4 }}
+              className="flex gap-12 items-center justify-center bg-white/5 backdrop-blur-md border border-white/5 py-6 px-12 rounded-2xl shadow-xl"
+            >
+              <div className="flex flex-col items-center">
+                <span className="font-heading text-5xl text-white mb-2 font-light">
+                  <AnimatedCounter value={games.length} />
+                </span>
+                <span className="text-[0.6rem] font-bold tracking-[0.2em] uppercase text-white/40">Total Games</span>
+              </div>
+              <div className="w-[1px] h-[50px] bg-gradient-to-b from-transparent via-white/20 to-transparent" />
+              <div className="flex flex-col items-center">
+                <span className="font-heading text-5xl text-[#00d4ff] mb-2 font-light drop-shadow-[0_0_15px_rgba(0,212,255,0.4)]">
+                  <AnimatedCounter value={0} />
+                </span>
+                <span className="text-[0.6rem] font-bold tracking-[0.2em] uppercase text-white/40">Completed</span>
+              </div>
+              <div className="w-[1px] h-[50px] bg-gradient-to-b from-transparent via-white/20 to-transparent" />
+              <div className="flex flex-col items-center">
+                <span className="font-heading text-5xl text-[#b000ff] mb-2 font-light drop-shadow-[0_0_15px_rgba(176,0,255,0.4)]">
+                  <AnimatedCounter value={0} />
+                </span>
+                <span className="text-[0.6rem] font-bold tracking-[0.2em] uppercase text-white/40">Hours Logged</span>
+              </div>
+            </motion.div>
+          </motion.div>
+        </section>
+
+        {/* MAIN CONTENT GRID centered */}
+        <main className="w-full max-w-[1400px] px-8 py-12 flex flex-col items-center min-h-[50vh]">
+          <div className="w-full flex justify-between items-center mb-10 border-b border-white/10 pb-4">
+            <h2 className="font-[Syne] text-2xl font-bold tracking-[0.15em] text-white/80 uppercase">
+              {displayedFilter === 'all' ? 'Collection' : displayedFilter}
+            </h2>
+            <div className="relative group">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 group-focus-within:text-[#00d4ff] transition-colors" />
+              <input 
+                type="text" 
+                placeholder="Search..." 
+                className="bg-[rgba(8,8,20,0.6)] border border-white/10 text-white text-[0.8rem] tracking-wider pl-12 pr-6 py-3 rounded-full outline-none focus:border-[#00d4ff]/50 focus:bg-[rgba(8,8,20,0.9)] w-[240px] focus:w-[320px] transition-all duration-400 placeholder:text-white/20 shadow-[inset_0_2px_10px_rgba(0,0,0,0.5)]"
+              />
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {!isTransitioning && (
+              <motion.div 
+                key={displayedFilter}
+                initial={{ opacity: 0, y: 40 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20, filter: "blur(10px)", scale: 0.98 }}
+                transition={{ duration: 0.4, staggerChildren: 0.1 }}
+                className="w-full grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"
+              >
+                {displayedGames.length === 0 ? (
+                  <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="col-span-full flex flex-col items-center justify-center py-32"
+                  >
+                    <Gamepad2 className="w-24 h-24 text-white/10 mb-6 drop-shadow-[0_0_20px_rgba(255,255,255,0.05)]" />
+                    <h3 className="font-[Syne] text-3xl font-bold text-white/30 mb-4 tracking-wider uppercase">Vault Empty</h3>
+                    <p className="text-white/40 text-sm font-medium tracking-wide mb-10 max-w-md text-center">Your collection is waiting to be built. Press the Add Game button to initiate a new sequence.</p>
+                    
+                    <MagneticButton onClick={() => setIsModalOpen(true)}>
+                      <div className="bg-[#e8c06a]/10 border border-[#e8c06a]/50 text-[#e8c06a] hover:bg-[#e8c06a] hover:text-[#05050a] font-bold text-[0.8rem] tracking-[0.2em] uppercase px-10 py-4 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(232,192,106,0.1)] hover:shadow-[0_0_40px_rgba(232,192,106,0.4)] border-b-4 hover:translate-y-[2px] hover:border-b hover:border-t-4 hover:border-t-transparent hover:border-b-transparent">
+                        INITIATE ADD
+                      </div>
+                    </MagneticButton>
+                  </motion.div>
+                ) : (
+                  <>
+                    {displayedGames.map((g, i) => (
+                      <GameCard key={g.id} game={g} index={i} />
+                    ))}
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      onClick={() => setIsModalOpen(true)}
+                      className="cursor-pointer aspect-[3/4] rounded-xl flex flex-col items-center justify-center border border-white/5 bg-white/5 hover:bg-white/10 hover:border-[#00d4ff]/50 transition-all group shadow-[inset_0_0_20px_rgba(0,0,0,0.5)]"
+                    >
+                      <div className="w-16 h-16 rounded-full bg-black/50 border border-white/10 flex items-center justify-center group-hover:scale-110 group-hover:border-[#00d4ff] group-hover:shadow-[0_0_20px_rgba(0,212,255,0.3)] transition-all duration-300 backdrop-blur-sm">
+                        <Plus className="w-8 h-8 text-white/30 group-hover:text-[#00d4ff]" />
+                      </div>
+                      <span className="mt-4 text-[0.65rem] font-bold tracking-[0.2em] uppercase text-white/30 group-hover:text-[#00d4ff] transition-colors">Add Title</span>
+                    </motion.div>
+                  </>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </Layout>
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="ADD GAME">
-        <p className="text-white/60 font-serif italic mb-6 text-lg">Use AI Lookup or enter manually</p>
-        <MagneticButton onClick={handleAddDemoGame}>
-          <div className="w-full text-center bg-[#e8c06a] text-[#07070f] font-bold text-[0.8rem] tracking-[0.12em] uppercase px-8 py-3.5 rounded">
-            + Fake Add Demo Game
-          </div>
-        </MagneticButton>
+        <div className="space-y-6">
+          <p className="text-white/50 text-sm tracking-wide leading-relaxed">System ready for new entry. Enter parameters manually or utilize AI cross-reference engine.</p>
+          <MagneticButton onClick={handleAddDemoGame}>
+            <div className="w-full text-center bg-[#00d4ff]/10 border border-[#00d4ff]/30 text-[#00d4ff] hover:bg-[#00d4ff] hover:text-[#05050a] font-bold text-[0.8rem] tracking-[0.15em] uppercase px-8 py-4 rounded transition-all duration-300 shadow-[0_0_20px_rgba(0,212,255,0.1)] hover:shadow-[0_0_30px_rgba(0,212,255,0.4)]">
+              // Execute Test Addition
+            </div>
+          </MagneticButton>
+        </div>
       </Modal>
 
-    </Layout>
+    </>
   );
 }
-
-// Subcomponents
-function FilterChip({ label, count, isActive, color }) {
-  return (
-    <motion.button 
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      className={`relative overflow-hidden flex items-center gap-2 px-5 py-2 rounded-full border text-[0.68rem] font-medium tracking-[0.09em] uppercase transition-colors ${
-        isActive 
-          ? 'border-[rgba(232,192,106,0.4)] bg-[#e8c06a]/10 text-[#e8c06a]' 
-          : 'border-white/5 text-white/50 hover:border-white/20 hover:text-white'
-      }`}
-    >
-      {/* Highlight glow on hover */}
-      <div className="absolute inset-0 opacity-0 hover:opacity-100 bg-white/5 transition-opacity" />
-      
-      {color && <span className={color}>●</span>}
-      <span className="relative z-10">{label}</span>
-      <span className="bg-white/10 px-2 py-0.5 rounded-full text-[0.62rem] relative z-10">{count}</span>
-    </motion.button>
-  );
-}
-
-function groupsLoggedHours() {
-  return 0;
-}
-
-export default App;

@@ -1,22 +1,20 @@
 import { useRef, useState } from 'react';
-import { motion, useMotionValue, useTransform, useSpring, useMotionTemplate } from 'framer-motion';
+import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion';
 
 export function GameCard({ game, index }) {
   const cardRef = useRef(null);
   const [isHovered, setIsHovered] = useState(false);
 
+  // 3D Tilt calculations
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
 
-  const springConfig = { damping: 20, stiffness: 200, mass: 0.5 };
+  const springConfig = { damping: 20, stiffness: 300, mass: 0.5 };
   const smoothX = useSpring(mouseX, springConfig);
   const smoothY = useSpring(mouseY, springConfig);
 
-  const rotateX = useTransform(smoothY, [-1, 1], [15, -15]);
-  const rotateY = useTransform(smoothX, [-1, 1], [-15, 15]);
-
-  const glowX = useTransform(smoothX, [-1, 1], [0, 100]);
-  const glowY = useTransform(smoothY, [-1, 1], [0, 100]);
+  const rotateX = useTransform(smoothY, [-1, 1], [12, -12]);
+  const rotateY = useTransform(smoothX, [-1, 1], [-12, 12]);
 
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
@@ -34,25 +32,28 @@ export function GameCard({ game, index }) {
   };
 
   const statusColors = {
-    playing: 'rgba(85,232,160,0.8)',
-    completed: 'rgba(85,153,232,0.8)',
-    dropped: 'rgba(232,90,90,0.8)',
-    wishlist: 'rgba(232,192,106,0.8)',
-    backlog: 'rgba(255,255,255,0.4)',
+    playing: '#55e8a0',
+    completed: '#5599e8',
+    dropped: '#e85a5a',
+    wishlist: '#e8c06a',
+    backlog: '#f0f0f8',
   };
-  const statusGlow = statusColors[game?.status] || 'rgba(0,240,255,0.5)';
-
-  const bgTemplate = useMotionTemplate`radial-gradient(circle 120px at ${glowX}% ${glowY}%, ${statusGlow}, transparent 80%)`;
-  const maskTemplate = useMotionTemplate`radial-gradient(circle 150px at ${glowX}% ${glowY}%, black 20%, transparent 100%)`;
+  const statusColor = statusColors[game?.status] || '#00d4ff';
 
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 40, scale: 0.9 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, margin: "0px 0px -50px 0px" }}
-      transition={{ duration: 0.5, delay: index * 0.1, type: 'spring' }}
-      className="perspective-1000"
+      // Drops in from top with spring bounce
+      initial={{ opacity: 0, y: -50, scale: 0.8 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.8 }}
+      transition={{ 
+        type: 'spring', 
+        stiffness: 400, 
+        damping: 25, 
+        delay: index * 0.05 
+      }}
+      className="perspective-1000 w-full"
     >
       <motion.div
         ref={cardRef}
@@ -64,37 +65,45 @@ export function GameCard({ game, index }) {
           rotateY,
           transformStyle: "preserve-3d",
         }}
-        className="relative group cursor-pointer glass-panel aspect-[3/4] rounded-2xl flex flex-col justify-end overflow-hidden p-4 border border-white/5 bg-space-800/80 transition-shadow hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+        className="relative group cursor-pointer aspect-[3/4] rounded-xl flex flex-col justify-end overflow-hidden p-4 bg-[#0d0d1a] transition-all duration-300"
       >
-        {/* Glow effect that tracks mouse */}
+        {/* Base Border & Background Layer */}
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#05050a]/90 z-10" />
+        <div className={`absolute inset-0 border border-white/5 rounded-xl z-20 transition-all duration-300 ${isHovered ? 'border-[#00d4ff] shadow-[0_0_20px_rgba(0,212,255,0.4)]' : ''}`} />
+
+        {/* Shimmer sweep effect */}
         {isHovered && (
           <motion.div
-            className="absolute inset-0 z-0 opacity-40 mix-blend-screen pointer-events-none"
-            style={{ background: bgTemplate }}
-          />
-        )}
-        
-        {/* Border glow */}
-        {isHovered && (
-          <motion.div 
-            className="absolute inset-0 z-10 rounded-2xl border-2 pointer-events-none"
-            style={{ 
-              borderColor: statusGlow,
-              opacity: 0.8,
-              maskImage: maskTemplate,
-              WebkitMaskImage: maskTemplate
-            }}
+            initial={{ x: '-150%' }}
+            animate={{ x: '150%' }}
+            transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 0.5, ease: "linear" }}
+            className="absolute inset-0 z-30 w-[200%] h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 pointer-events-none"
           />
         )}
 
+        {/* Status Indicator Dot (PlayStation style pulse) */}
+        <div className="absolute top-3 right-3 z-40 flex items-center justify-center">
+          <motion.div
+            animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute w-full h-full rounded-full blur-[4px]"
+            style={{ backgroundColor: statusColor }}
+          />
+          <div 
+            className="relative w-2 h-2 rounded-full shadow-[0_0_5px_currentColor]" 
+            style={{ backgroundColor: statusColor, color: statusColor }}
+          />
+        </div>
+
+        {/* Content Layer (3D Pop) */}
         <div 
-          className="relative z-20 flex flex-col items-center justify-center h-full w-full pointer-events-none" 
-          style={{ transform: "translateZ(40px)" }}
+          className="relative z-40 flex flex-col items-center justify-center h-full w-full pointer-events-none" 
+          style={{ transform: "translateZ(35px)" }}
         >
           {game?.name ? (
-             <h3 className="font-heading text-3xl text-center break-words drop-shadow-md">{game.name}</h3>
+             <h3 className="font-heading text-2xl text-center break-words drop-shadow-lg text-white">{game.name}</h3>
           ) : (
-            <p className="text-space-600 text-sm font-medium tracking-wider uppercase">Empty Slot</p>
+            <p className="text-white/40 text-xs font-bold tracking-widest uppercase">Empty Slot</p>
           )}
         </div>
       </motion.div>

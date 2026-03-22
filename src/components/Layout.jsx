@@ -1,8 +1,10 @@
 import { Header } from './Header';
+import { AnimatedBackground } from './AnimatedBackground';
 
 export function Layout({ children }) {
   return (
     <div className="min-h-screen relative w-full flex flex-col">
+      <AnimatedBackground />
       <Header />
       <div className="flex-1 w-full relative z-0">
         {/* Grain overlay */}

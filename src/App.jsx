@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Layout } from './components/Layout';
 import { Sidebar } from './components/Sidebar';
 import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'framer-motion';
@@ -12,11 +12,17 @@ import { Modal } from './components/Modal';
 import { AddGameModal } from './components/AddGameModal';
 import { GameDetailModal } from './components/GameDetailModal';
 import { ProfilePage } from './components/ProfilePage';
+import { EntranceReveal } from './components/EntranceReveal';
 import { TVStatic, CRTPower, TrophyBurst, StarScatter } from './components/Transitions';
 import { readSortPreference, writeSortPreference, sortGamesList } from './utils/gameSort';
 import { sumGameHours } from './utils/hoursDisplay';
-
-const VAULT_GAMES_KEY = 'vaultGames';
+import { useAchievements } from './hooks/useAchievements';
+import { useGames } from './hooks/useGames';
+import AchievementToast from './components/AchievementToast';
+import { AuthModal } from './components/AuthModal';
+import { supabase } from './lib/supabase';
+import Lanyard from './components/Lanyard';
+import Shuffle from './components/Shuffle';
 
 const BULK_STATUS_OPTIONS = [
   { id: 'playing', label: 'Playing', color: '#22d3ee' },
@@ -26,22 +32,51 @@ const BULK_STATUS_OPTIONS = [
   { id: 'wishlist', label: 'Wishlist', color: '#fbbf24' },
 ];
 
-function readVaultGames() {
-  try {
-    const raw = localStorage.getItem(VAULT_GAMES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+export default function App() {
+  /* ── Auth state ── */
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      setSession(s);
+      setAuthLoading(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, s) => setSession(s)
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const user = session?.user ?? null;
+
+  /* ── If not authenticated ── */
+  if (authLoading) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-[#05050a]">
+        <div className="text-white/30 text-sm tracking-widest uppercase animate-pulse">Loading…</div>
+      </div>
+    );
   }
+
+  if (!user) {
+    return <AuthModal />;
+  }
+
+  return <VaultApp user={user} />;
 }
 
-export default function App() {
+/* ── Main App (only rendered when authenticated) ── */
+function VaultApp({ user }) {
   const { scrollY } = useScroll();
   const heroY = useTransform(scrollY, [0, 500], [0, 150]);
   const heroOpacity = useTransform(scrollY, [0, 300], [1, 0]);
   const shouldReduceMotion = useReducedMotion();
+
+  const [entranceDone, setEntranceDone] = useState(false);
+  const onEntranceComplete = useCallback(() => setEntranceDone(true), []);
 
   const [activeFilter, setActiveFilter] = useState('all');
   const [displayedFilter, setDisplayedFilter] = useState('all');
@@ -52,22 +87,28 @@ export default function App() {
   const [hoveredCardId, setHoveredCardId] = useState(null);
   const [detailGame, setDetailGame] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [showLanyard, setShowLanyard] = useState(false);
 
-  const [games, setGames] = useState(() => readVaultGames());
+  /* ── Games from Supabase ── */
+  const {
+    games,
+    addGame,
+    updateGame,
+    deleteGame,
+    bulkUpdateStatus,
+    bulkDelete,
+    hasLocalData,
+    importFromLocalStorage,
+    dismissImportBanner,
+  } = useGames(user);
+
+  const newAchievements = useAchievements(games, user);
   const [profileOpen, setProfileOpen] = useState(false);
   const [gridSearch, setGridSearch] = useState('');
   const [sortKey, setSortKey] = useState(() => readSortPreference());
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(VAULT_GAMES_KEY, JSON.stringify(games));
-    } catch {
-      /* quota or private mode */
-    }
-  }, [games]);
 
   useEffect(() => {
     writeSortPreference(sortKey);
@@ -167,16 +208,14 @@ export default function App() {
     setBulkStatusOpen(false);
   };
 
-  const applyBulkStatus = (status) => {
-    setGames((prev) =>
-      prev.map((g) => (selectedIds.has(g.id) ? { ...g, status } : g))
-    );
+  const applyBulkStatus = async (status) => {
+    await bulkUpdateStatus(selectedIds, status);
     setSelectedIds(new Set());
     setBulkStatusOpen(false);
   };
 
-  const removeBulk = () => {
-    setGames((prev) => prev.filter((g) => !selectedIds.has(g.id)));
+  const removeBulk = async () => {
+    await bulkDelete(selectedIds);
     exitSelectMode();
   };
 
@@ -197,6 +236,35 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      {/* localStorage import banner */}
+      {hasLocalData && (
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-[1000px] mx-auto mb-6 px-6 py-4 rounded-xl border border-cyan-400/30 bg-cyan-500/10 flex flex-wrap items-center justify-between gap-4"
+        >
+          <p className="text-sm text-white/80">
+            You have games saved locally. Import them to your account?
+          </p>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={importFromLocalStorage}
+              className="text-xs font-bold tracking-widest uppercase px-4 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/30"
+            >
+              Import
+            </button>
+            <button
+              type="button"
+              onClick={dismissImportBanner}
+              className="text-xs text-white/45 hover:text-white"
+            >
+              Dismiss
+            </button>
+          </div>
+        </motion.div>
+      )}
+
       <section className="min-h-[45vh] w-full max-w-[1000px] relative flex flex-col items-center justify-center pt-20 pb-10 px-10 text-center">
         <motion.div
           style={{ y: heroY, opacity: heroOpacity }}
@@ -213,16 +281,48 @@ export default function App() {
             <div className="w-[30px] h-[2px] bg-[#e8c06a] shadow-[0_0_10px_rgba(232,192,106,0.5)]" />
           </motion.div>
 
-          <motion.h1
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-            className="font-heading text-[clamp(4rem,10vw,8rem)] leading-[0.85] tracking-wide mb-8 drop-shadow-[0_0_30px_rgba(167,139,250,0.25)] text-white"
+            className="text-[clamp(2.5rem,8vw,5rem)] leading-[1.1] tracking-[0.15em] mb-8 drop-shadow-[0_0_30px_rgba(167,139,250,0.25)] text-white uppercase"
+            style={{ fontFamily: "'Press Start 2P', cursive" }}
           >
-            GAME
-            <br />
-            VAULT
-          </motion.h1>
+            <Shuffle
+              text="GAME"
+              tag="h1"
+              shuffleDirection="right"
+              duration={0.35}
+              animationMode="evenodd"
+              shuffleTimes={1}
+              ease="power3.out"
+              stagger={0.03}
+              threshold={0.1}
+              triggerOnce={true}
+              triggerOnHover
+              respectReducedMotion={true}
+              loop={false}
+              loopDelay={0}
+              textAlign="center"
+            />
+            <Shuffle
+              text="VAULT"
+              tag="h1"
+              shuffleDirection="right"
+              duration={0.35}
+              animationMode="evenodd"
+              shuffleTimes={1}
+              ease="power3.out"
+              stagger={0.03}
+              threshold={0.1}
+              triggerOnce={true}
+              triggerOnHover
+              respectReducedMotion={true}
+              loop={false}
+              loopDelay={0}
+              textAlign="center"
+            />
+          </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -258,6 +358,7 @@ export default function App() {
             </div>
           </motion.div>
         </motion.div>
+
       </section>
 
       <main className="w-full max-w-[1400px] px-8 py-12 flex flex-col items-center min-h-[50vh] relative z-20">
@@ -388,6 +489,8 @@ export default function App() {
 
   return (
     <>
+      {!entranceDone && <EntranceReveal onComplete={onEntranceComplete} />}
+
       <Sidebar
         activeFilter={profileOpen ? '' : activeFilter}
         onFilterChange={handleFilterChange}
@@ -398,7 +501,7 @@ export default function App() {
       <Layout>
         <AnimatePresence mode="wait">
           {profileOpen ? (
-            <ProfilePage key="profile" games={games} onBack={() => setProfileOpen(false)} />
+            <ProfilePage key="profile" games={games} user={user} onBack={() => setProfileOpen(false)} />
           ) : (
             <motion.div
               key="library"
@@ -486,7 +589,9 @@ export default function App() {
         <AddGameModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          onAddGame={(game) => setGames((prev) => [game, ...prev])}
+          onAddGame={async (game) => {
+            await addGame(game);
+          }}
         />
       </Modal>
 
@@ -496,16 +601,59 @@ export default function App() {
           isOpen={detailOpen}
           onClose={() => setDetailOpen(false)}
           onExitComplete={() => setDetailGame(null)}
-          onRemove={(id) => {
-            setGames((prev) => prev.filter((x) => x.id !== id));
+          onRemove={async (id) => {
+            await deleteGame(id);
             setDetailOpen(false);
           }}
-          onSave={(updated) => {
-            setGames((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+          onSave={async (updated) => {
+            await updateGame(updated.id, updated);
             setDetailGame(updated);
           }}
         />
       )}
+      <AchievementToast queue={newAchievements} />
+
+      {/* Lanyard fidget toy toggle button */}
+      <button
+        type="button"
+        onClick={() => setShowLanyard(v => !v)}
+        className="fixed bottom-6 right-6 z-[60] w-12 h-12 rounded-full bg-[rgba(10,10,30,0.9)] border border-cyan-400/30 text-cyan-400 flex items-center justify-center hover:bg-cyan-500/20 hover:border-cyan-400/60 hover:shadow-[0_0_20px_rgba(0,212,255,0.2)] transition-all duration-300"
+        title="Toggle Fidget Card"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M12 3v18" />
+        </svg>
+      </button>
+
+      {/* Lanyard fidget toy overlay */}
+      <AnimatePresence>
+        {showLanyard && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 z-[55]"
+            style={{ pointerEvents: 'auto' }}
+          >
+            <div
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+              onClick={() => setShowLanyard(false)}
+            />
+            <div className="relative w-full h-full" style={{ pointerEvents: 'auto' }}>
+              <Lanyard position={[0, 0, 24]} gravity={[0, -40, 0]} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLanyard(false)}
+              className="absolute top-6 right-6 z-10 w-10 h-10 rounded-full bg-white/10 border border-white/20 text-white/70 flex items-center justify-center hover:bg-white/20 transition-colors"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

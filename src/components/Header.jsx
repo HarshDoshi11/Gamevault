@@ -17,17 +17,16 @@ export function Header() {
       <div className="font-heading text-3xl tracking-[0.22em] text-white">
         VAULT<span className="text-[#e8c06a]">.</span>
       </div>
-      
+
       <nav className="hidden md:flex gap-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-1.5 rounded text-[0.72rem] font-medium tracking-wide uppercase transition-all duration-200 relative ${
-              activeTab === tab.id
+            className={`px-4 py-1.5 rounded text-[0.72rem] font-medium tracking-wide uppercase transition-all duration-200 relative ${activeTab === tab.id
                 ? 'text-[#e8c06a]'
                 : 'text-white/50 hover:text-white hover:bg-white/5'
-            }`}
+              }`}
           >
             {activeTab === tab.id && (
               <motion.div

@@ -88,7 +88,7 @@ function buildVaultGameFromRawg(detail, { status, hours, userRating, notes, user
     notes: (notes || '').trim(),
     status,
     userPlatform: userPlatform || null,
-    addedAt: Date.now(),
+    addedAt: new Date().toISOString(),
   };
 }
 
@@ -117,7 +117,7 @@ function buildVaultGameFromManual(form, { status, hours, userRating, notes, user
     notes: (notes || '').trim(),
     status,
     userPlatform: userPlatform || null,
-    addedAt: Date.now(),
+    addedAt: new Date().toISOString(),
   };
 }
 
@@ -510,7 +510,7 @@ export function AddGameModal({ isOpen, onClose, onAddGame }) {
               </div>
             </div>
 
-            <div className="max-h-[320px] overflow-y-auto pr-1 -mr-1 space-y-4 pb-4">
+            <div className="max-h-[60vh] overflow-y-auto pr-1 -mr-1 space-y-4 pb-4">
               {detailLoading && (
                 <div className="space-y-3 pt-4 animate-pulse">
                   <div className="h-4 bg-white/10 rounded w-3/4" />
@@ -642,7 +642,7 @@ export function AddGameModal({ isOpen, onClose, onAddGame }) {
                   )}
                 </>
               )}
-            </div>
+            
 
             <div className="border-t border-white/[0.08] pt-5 space-y-4 mt-2">
               <p className="text-[0.65rem] font-bold tracking-[0.2em] uppercase text-white/35">Status</p>
@@ -765,6 +765,7 @@ export function AddGameModal({ isOpen, onClose, onAddGame }) {
               >
                 Add to Vault
               </button>
+            </div>
             </div>
           </motion.div>
         )}

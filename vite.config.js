@@ -29,11 +29,16 @@ export default defineConfig(({ mode }) => {
   const fromDotEnv = loadEnv(mode, root, 'VITE_')
   const fromApiEnv = parseEnvFile(path.join(root, 'api.env'))
   const rawgKey = fromApiEnv.VITE_RAWG_API_KEY ?? fromDotEnv.VITE_RAWG_API_KEY ?? ''
+  const supabaseUrl = fromApiEnv.VITE_SUPABASE_URL ?? fromDotEnv.VITE_SUPABASE_URL ?? ''
+  const supabaseAnonKey = fromApiEnv.VITE_SUPABASE_ANON_KEY ?? fromDotEnv.VITE_SUPABASE_ANON_KEY ?? ''
 
   return {
     plugins: [react(), tailwindcss()],
+    assetsInclude: ['**/*.glb'],
     define: {
       'import.meta.env.VITE_RAWG_API_KEY': JSON.stringify(rawgKey),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
     },
   }
 })

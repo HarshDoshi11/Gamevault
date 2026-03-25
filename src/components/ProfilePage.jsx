@@ -1,8 +1,11 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Lock, Star } from 'lucide-react';
-import { readProfile, writeProfile, getInitials } from '../utils/profileStorage';
+import { ArrowLeft, Lock, Star, Camera, Loader2 } from 'lucide-react';
+import { loadProfile, updateProfileUsername, uploadAvatar, getInitials } from '../utils/profileStorage';
 import { sumGameHours, formatHoursDisplay } from '../utils/hoursDisplay';
+import { ACHIEVEMENTS } from '../hooks/useAchievements';
+import { supabase } from '../lib/supabase';
+import { FriendsPanel } from './FriendsPanel';
 
 const STATUS_STYLES = {
   playing: { label: 'Playing', color: '#22d3ee' },
@@ -14,7 +17,7 @@ const STATUS_STYLES = {
 
 function daysAgo(ts) {
   if (ts == null) return '—';
-  const d = Math.floor((Date.now() - ts) / 86400000);
+  const d = Math.floor((Date.now() - new Date(ts).getTime()) / 86400000);
   if (d <= 0) return 'today';
   if (d === 1) return '1 day ago';
   return `${d} days ago`;
@@ -52,16 +55,38 @@ function CompletionRing({ pct }) {
   );
 }
 
-export function ProfilePage({ games, onBack }) {
-  const [profile, setProfile] = useState(readProfile);
+export function ProfilePage({ games, user, onBack }) {
+  const [profile, setProfile] = useState({ username: 'Gamer', avatar_url: null });
+  const [profileLoading, setProfileLoading] = useState(true);
   const [editingName, setEditingName] = useState(false);
-  const [editingTag, setEditingTag] = useState(false);
-  const [nameDraft, setNameDraft] = useState(profile.displayName);
-  const [tagDraft, setTagDraft] = useState(profile.tagline);
+  const [nameDraft, setNameDraft] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const fileInputRef = useRef(null);
 
+  // Load profile from Supabase
   useEffect(() => {
-    writeProfile(profile);
-  }, [profile]);
+    if (!user) return;
+    (async () => {
+      setProfileLoading(true);
+      const p = await loadProfile(user.id);
+      setProfile(p);
+      setNameDraft(p.username || 'Gamer');
+      setProfileLoading(false);
+    })();
+  }, [user]);
+
+  // Load unlocked achievements from Supabase
+  const [unlockedAchievements, setUnlockedAchievements] = useState([]);
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await supabase
+        .from('achievements')
+        .select('achievement_id')
+        .eq('user_id', user.id);
+      setUnlockedAchievements((data || []).map((r) => r.achievement_id));
+    })();
+  }, [user]);
 
   const stats = useMemo(() => {
     const total = games.length;
@@ -111,7 +136,16 @@ export function ProfilePage({ games, onBack }) {
     );
     const memberSince =
       games.length > 0
-        ? Math.min(...games.map((g) => Number(g.addedAt) || Infinity).filter((x) => x !== Infinity))
+        ? Math.min(
+            ...games
+              .map((g) => {
+                const ts = g.addedAt;
+                if (!ts) return Infinity;
+                const d = typeof ts === 'string' ? new Date(ts).getTime() : Number(ts);
+                return isNaN(d) ? Infinity : d;
+              })
+              .filter((x) => x !== Infinity)
+          )
         : null;
     const dropped = games.filter((g) => g.status === 'dropped').length;
     const wishlist = games.filter((g) => g.status === 'wishlist').length;
@@ -136,17 +170,15 @@ export function ProfilePage({ games, onBack }) {
   }, [games]);
 
   const milestones = useMemo(
-    () => [
-      { id: 'first', label: 'First Blood', desc: 'Added your first game', ok: stats.total >= 1 },
-      { id: 'comp', label: 'Completionist', desc: '5+ completed', ok: stats.completed >= 5 },
-      { id: 'time', label: 'Time Sink', desc: '100+ total hours', ok: stats.totalHours >= 100 },
-      { id: 'critic', label: 'Critic', desc: 'Rated 10+ games', ok: stats.ratedCount >= 10 },
-      { id: 'coll', label: 'Collector', desc: '25+ games', ok: stats.total >= 25 },
-      { id: 'drop', label: 'Dropout', desc: '5+ dropped', ok: stats.dropped >= 5 },
-      { id: 'wish', label: 'Wishful Thinking', desc: '10+ wishlist', ok: stats.wishlist >= 10 },
-      { id: 'hop', label: 'Genre Hopper', desc: '5+ genres', ok: stats.uniqueGenres >= 5 },
-    ],
-    [stats]
+    () => ACHIEVEMENTS.map((ach) => ({
+      id: ach.id,
+      label: ach.name,
+      desc: ach.desc,
+      ok: unlockedAchievements.includes(ach.id),
+      color: ach.color,
+      icon: ach.icon,
+    })),
+    [unlockedAchievements]
   );
 
   const topRated = useMemo(
@@ -170,26 +202,34 @@ export function ProfilePage({ games, onBack }) {
   const recent = useMemo(
     () =>
       [...games]
-        .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0))
+        .sort((a, b) => {
+          const tA = a.addedAt ? new Date(a.addedAt).getTime() : 0;
+          const tB = b.addedAt ? new Date(b.addedAt).getTime() : 0;
+          return tB - tA;
+        })
         .slice(0, 10),
     [games]
   );
 
-  const pickEmoji = () => {
-    const e = window.prompt('Enter one emoji for your avatar', profile.emojiAvatar || '🎮');
-    if (e != null) setProfile((p) => ({ ...p, emojiAvatar: e.trim().slice(0, 4) }));
-  };
-
-  const saveName = () => {
-    setProfile((p) => ({ ...p, displayName: nameDraft.trim() || 'Gamer' }));
+  const saveName = async () => {
+    const newName = nameDraft.trim() || 'Gamer';
+    await updateProfileUsername(user.id, newName);
+    setProfile((p) => ({ ...p, username: newName }));
     setEditingName(false);
   };
-  const saveTag = () => {
-    setProfile((p) => ({ ...p, tagline: tagDraft || 'Building my vault...' }));
-    setEditingTag(false);
+
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarUploading(true);
+    const { url } = await uploadAvatar(user.id, file);
+    if (url) {
+      setProfile((p) => ({ ...p, avatar_url: url + '?t=' + Date.now() }));
+    }
+    setAvatarUploading(false);
   };
 
-  const displayInitials = profile.emojiAvatar || getInitials(profile.displayName);
+  const displayInitials = getInitials(profile.username);
 
   return (
     <motion.div
@@ -210,17 +250,36 @@ export function ProfilePage({ games, onBack }) {
         </button>
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-6 mb-10">
-          <button
-            type="button"
-            onClick={pickEmoji}
-            className="w-24 h-24 rounded-full border-2 border-white/15 bg-gradient-to-br from-violet-900/40 to-slate-900/60 flex items-center justify-center text-3xl hover:border-violet-400/40 transition-colors shrink-0"
-          >
-            {profile.emojiAvatar ? (
-              <span className="text-4xl leading-none">{profile.emojiAvatar}</span>
-            ) : (
-              <span className="font-[Syne] text-xl font-bold text-white/90">{displayInitials}</span>
-            )}
-          </button>
+          {/* Avatar with upload */}
+          <div className="relative w-24 h-24 shrink-0 group">
+            <div className="w-24 h-24 rounded-full border-2 border-white/15 bg-gradient-to-br from-violet-900/40 to-slate-900/60 flex items-center justify-center overflow-hidden">
+              {profile.avatar_url ? (
+                <img src={profile.avatar_url} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <span className="font-[Syne] text-xl font-bold text-white/90">{displayInitials}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={avatarUploading}
+              className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+            >
+              {avatarUploading ? (
+                <Loader2 className="w-6 h-6 text-white animate-spin" />
+              ) : (
+                <Camera className="w-6 h-6 text-white" />
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
+          </div>
+
           <div className="flex-1 min-w-0">
             {editingName ? (
               <div className="flex flex-wrap gap-2 items-center mb-2">
@@ -240,7 +299,7 @@ export function ProfilePage({ games, onBack }) {
                 <button
                   type="button"
                   onClick={() => {
-                    setNameDraft(profile.displayName);
+                    setNameDraft(profile.username);
                     setEditingName(false);
                   }}
                   className="text-xs text-white/45"
@@ -252,49 +311,16 @@ export function ProfilePage({ games, onBack }) {
               <h1
                 className="font-[Syne] text-3xl md:text-4xl font-bold text-white cursor-pointer hover:text-violet-200/90"
                 onClick={() => {
-                  setNameDraft(profile.displayName);
+                  setNameDraft(profile.username);
                   setEditingName(true);
                 }}
               >
-                {profile.displayName}
+                {profileLoading ? '…' : profile.username}
               </h1>
-            )}
-            {editingTag ? (
-              <div className="flex flex-wrap gap-2 items-center mt-2">
-                <input
-                  value={tagDraft}
-                  onChange={(e) => setTagDraft(e.target.value)}
-                  className="w-full max-w-md bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white/85 text-sm"
-                  autoFocus
-                />
-                <button type="button" onClick={saveTag} className="text-xs font-bold text-[#22d3ee]">
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTagDraft(profile.tagline);
-                    setEditingTag(false);
-                  }}
-                  className="text-xs text-white/45"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <p
-                className="text-white/50 mt-2 cursor-pointer hover:text-white/70 text-sm"
-                onClick={() => {
-                  setTagDraft(profile.tagline);
-                  setEditingTag(true);
-                }}
-              >
-                {profile.tagline}
-              </p>
             )}
             <p className="text-white/35 text-xs mt-3 tracking-wide">
               Member since{' '}
-              {stats.memberSince != null
+              {stats.memberSince != null && stats.memberSince !== Infinity
                 ? new Date(stats.memberSince).toLocaleDateString('en-US', {
                     month: 'long',
                     year: 'numeric',
@@ -420,7 +446,7 @@ export function ProfilePage({ games, onBack }) {
               >
                 <div className="flex justify-center mb-2">
                   {m.ok ? (
-                    <span className="text-lg">🏆</span>
+                    <span className="text-lg">{m.icon}</span>
                   ) : (
                     <Lock className="w-5 h-5 text-white/30" />
                   )}
@@ -432,7 +458,7 @@ export function ProfilePage({ games, onBack }) {
           </div>
         </div>
 
-        <div>
+        <div className="mb-10">
           <h3 className="font-[Syne] text-lg font-bold text-white/90 mb-4 tracking-wide">Recent Activity</h3>
           <ul className="space-y-2">
             {recent.map((g) => {
@@ -459,6 +485,11 @@ export function ProfilePage({ games, onBack }) {
               );
             })}
           </ul>
+        </div>
+
+        {/* Friends Panel */}
+        <div className="mb-10">
+          <FriendsPanel user={user} />
         </div>
       </div>
     </motion.div>

@@ -1,7 +1,8 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { LayoutGrid, Play, CheckCircle2, XCircle, Clock, Star, Plus, User } from 'lucide-react';
+import { LayoutGrid, Play, CheckCircle2, XCircle, Clock, Star, Plus, User, Users, LogOut } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 
-export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileActive }) {
+export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileActive, onOpenFriends, friendsActive }) {
   const shouldReduceMotion = useReducedMotion();
 
   const tabs = [
@@ -14,13 +15,13 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
   ];
 
   const sidebarVariants = {
-    open: { 
-      width: 220, 
-      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.03 } 
+    open: {
+      width: 220,
+      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.03 }
     },
-    closed: { 
-      width: 56, 
-      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.01, staggerDirection: -1 } 
+    closed: {
+      width: 56,
+      transition: { type: "spring", stiffness: 300, damping: 25, staggerChildren: 0.01, staggerDirection: -1 }
     }
   };
 
@@ -30,9 +31,8 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
   };
 
   const handleSidebarClick = (e, tab) => {
-    // Record click position for particle burst
     const rect = e.currentTarget.getBoundingClientRect();
-    onFilterChange(tab.id, tab.label, { x: rect.left + rect.width/2, y: rect.top + rect.height/2 });
+    onFilterChange(tab.id, tab.label, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   };
 
   return (
@@ -47,8 +47,8 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
 
       <div className="h-[80px] w-full flex items-center px-[18px] shrink-0 border-b border-white/5">
         <span className="font-heading text-2xl tracking-[0.22em] text-white whitespace-nowrap">
-          <motion.span variants={{ open:{display:'none'}, closed:{display:'inline'}}} >V<span className="text-[#e8c06a]">.</span></motion.span>
-          <motion.span variants={{ open:{display:'inline'}, closed:{display:'none'}}} >VAULT<span className="text-[#e8c06a]">.</span></motion.span>
+          <motion.span variants={{ open: { display: 'none' }, closed: { display: 'inline' } }} >V<span className="text-[#e8c06a]">.</span></motion.span>
+          <motion.span variants={{ open: { display: 'inline' }, closed: { display: 'none' } }} >VAULT<span className="text-[#e8c06a]">.</span></motion.span>
         </span>
       </div>
 
@@ -56,7 +56,7 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
         {tabs.map((tab) => {
           const isActive = activeFilter === tab.id;
           const Icon = tab.icon;
-          
+
           return (
             <button
               key={tab.id}
@@ -71,19 +71,19 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               )}
-              
-              <motion.div 
+
+              <motion.div
                 animate={isActive && !shouldReduceMotion ? { rotate: [0, -8, 8, -4, 4, 0] } : { rotate: 0 }}
                 transition={{ duration: 0.3 }}
-                className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${isActive ? 'opacity-100' : 'opacity-40 group-hover/btn:opacity-100'}`} 
+                className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${isActive ? 'opacity-100' : 'opacity-40 group-hover/btn:opacity-100'}`}
                 style={{ color: isActive ? tab.color : 'white' }}
               >
                 <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
               </motion.div>
-              
-              <motion.span 
+
+              <motion.span
                 variants={shouldReduceMotion ? {} : labelVariants}
-                animate={!shouldReduceMotion && isActive ? { opacity: [1, 0.3, 1, 0.5, 1] } : undefined }
+                animate={!shouldReduceMotion && isActive ? { opacity: [1, 0.3, 1, 0.5, 1] } : undefined}
                 transition={{ duration: isActive ? 0.5 : 0.2 }}
                 className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap origin-left ${isActive ? 'text-white' : 'text-white/40 group-hover/btn:text-white'}`}
                 style={{ color: isActive ? tab.color : undefined }}
@@ -95,6 +95,7 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
         })}
       </nav>
 
+      {/* Profile & Friends */}
       <div className="w-full px-2 py-2 shrink-0 border-t border-white/5">
         <button
           type="button"
@@ -102,44 +103,78 @@ export function Sidebar({ activeFilter, onFilterChange, onOpenProfile, profileAc
             e.stopPropagation();
             onOpenProfile?.();
           }}
-          className={`relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-violet-500/10 transition-colors group/btn ${
-            profileActive ? 'bg-violet-500/10' : ''
-          }`}
+          className={`relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-violet-500/10 transition-colors group/btn ${profileActive ? 'bg-violet-500/10' : ''}`}
         >
           {profileActive && (
             <div className="absolute left-0 top-[10%] bottom-[10%] w-[3px] rounded-r-full shadow-[0_0_10px_rgba(167,139,250,0.6)] bg-violet-400" />
           )}
-          <div
-            className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${
-              profileActive ? 'text-violet-300' : 'opacity-50 group-hover/btn:opacity-100 text-white'
-            }`}
-          >
+          <div className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${profileActive ? 'text-violet-300' : 'opacity-50 group-hover/btn:opacity-100 text-white'}`}>
             <User size={18} strokeWidth={profileActive ? 2.5 : 2} />
           </div>
           <motion.span
             variants={shouldReduceMotion ? {} : labelVariants}
-            className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap ${
-              profileActive ? 'text-violet-300' : 'text-white/40 group-hover/btn:text-white'
-            }`}
+            className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap ${profileActive ? 'text-violet-300' : 'text-white/40 group-hover/btn:text-white'}`}
           >
             Profile
           </motion.span>
         </button>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenFriends?.();
+          }}
+          className={`relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-cyan-500/10 transition-colors group/btn ${friendsActive ? 'bg-cyan-500/10' : ''}`}
+        >
+          {friendsActive && (
+            <div className="absolute left-0 top-[10%] bottom-[10%] w-[3px] rounded-r-full shadow-[0_0_10px_rgba(0,212,255,0.6)] bg-cyan-400" />
+          )}
+          <div className={`shrink-0 flex items-center justify-center w-[20px] transition-colors ${friendsActive ? 'text-cyan-300' : 'opacity-50 group-hover/btn:opacity-100 text-white'}`}>
+            <Users size={18} strokeWidth={friendsActive ? 2.5 : 2} />
+          </div>
+          <motion.span
+            variants={shouldReduceMotion ? {} : labelVariants}
+            className={`ml-4 text-[0.7rem] font-bold tracking-widest uppercase whitespace-nowrap ${friendsActive ? 'text-cyan-300' : 'text-white/40 group-hover/btn:text-white'}`}
+          >
+            Friends
+          </motion.span>
+        </button>
       </div>
 
-      <div className="w-full px-2 py-4 border-t border-white/5 shrink-0">
-        <button 
+      {/* Add Game */}
+      <div className="w-full px-2 py-2 border-t border-white/5 shrink-0">
+        <button
           onClick={(e) => handleSidebarClick(e, { id: 'add', label: 'ADD GAME' })}
           className="relative w-full h-[40px] flex items-center px-[10px] rounded hover:bg-[#e8c06a]/10 transition-colors group/btn"
         >
           <div className="shrink-0 flex items-center justify-center w-[20px] text-[#e8c06a] opacity-80 group-hover/btn:opacity-100 transition-colors">
             <Plus size={20} strokeWidth={2.5} />
           </div>
-          <motion.span 
+          <motion.span
             variants={shouldReduceMotion ? {} : labelVariants}
             className="ml-4 text-[0.7rem] font-bold tracking-[0.15em] uppercase whitespace-nowrap text-[#e8c06a]"
           >
             ADD GAME
+          </motion.span>
+        </button>
+      </div>
+
+      {/* Sign Out */}
+      <div className="w-full px-2 pb-4 shrink-0">
+        <button
+          type="button"
+          onClick={async () => { await supabase.auth.signOut(); }}
+          className="relative w-full h-[36px] flex items-center px-[10px] rounded hover:bg-red-500/10 transition-colors group/btn"
+        >
+          <div className="shrink-0 flex items-center justify-center w-[20px] text-red-400/50 group-hover/btn:text-red-400 transition-colors">
+            <LogOut size={16} strokeWidth={2} />
+          </div>
+          <motion.span
+            variants={shouldReduceMotion ? {} : labelVariants}
+            className="ml-4 text-[0.65rem] font-bold tracking-[0.15em] uppercase whitespace-nowrap text-red-400/50 group-hover/btn:text-red-400"
+          >
+            Sign Out
           </motion.span>
         </button>
       </div>
